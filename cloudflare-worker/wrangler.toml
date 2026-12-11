@@ -1,0 +1,7 @@
+name = "ai-radar-worker"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# 推荐采用同域路由（前端无需写死 Worker 地址，零暴露）：
+# 在 Cloudflare Dashboard -> Worker 设置 -> 域和路由 中添加 Route:
+#   www.cqcet.vip/api/*

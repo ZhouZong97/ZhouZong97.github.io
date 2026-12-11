@@ -1,0 +1,245 @@
+[
+  {
+    "id": "chatgpt",
+    "name": "ChatGPT",
+    "url": "https://chatgpt.com",
+    "category": "通用对话",
+    "access": "proxy",
+    "badge": "OpenAI",
+    "desc": "OpenAI 旗舰对话与多模态助手，支持推理、代码与语音交互"
+  },
+  {
+    "id": "claude",
+    "name": "Claude",
+    "url": "https://claude.ai",
+    "category": "通用对话",
+    "access": "proxy",
+    "badge": "Anthropic",
+    "desc": "Anthropic 对话与长文本/编程助手，对出口 IP 与地区风控较严格"
+  },
+  {
+    "id": "gemini",
+    "name": "Google Gemini",
+    "url": "https://gemini.google.com",
+    "category": "通用对话",
+    "access": "proxy",
+    "badge": "Google",
+    "desc": "Google 原生多模态 AI 助手，深度整合搜索与 Workspace 生态"
+  },
+  {
+    "id": "deepseek",
+    "name": "DeepSeek 深度求索",
+    "url": "https://chat.deepseek.com",
+    "category": "通用对话",
+    "access": "direct",
+    "badge": "国产强推理",
+    "desc": "国内直连的高性价比推理与代码大模型，支持深度思考与联网搜索"
+  },
+  {
+    "id": "grok",
+    "name": "Grok",
+    "url": "https://grok.com",
+    "category": "通用对话",
+    "access": "proxy",
+    "badge": "xAI",
+    "desc": "xAI 出品，结合实时社交资讯与图像生成的对话平台"
+  },
+  {
+    "id": "kimi",
+    "name": "Kimi 智能助手",
+    "url": "https://kimi.moonshot.cn",
+    "category": "通用对话",
+    "access": "direct",
+    "badge": "月之暗面",
+    "desc": "支持超长上下文阅读、文件解析与学术检索的国内直连助手"
+  },
+  {
+    "id": "doubao",
+    "name": "豆包",
+    "url": "https://www.doubao.com",
+    "category": "通用对话",
+    "access": "direct",
+    "badge": "字节跳动",
+    "desc": "国内直连的全能型日常与办公 AI 助手，响应快且语音体验好"
+  },
+  {
+    "id": "qwen",
+    "name": "通义千问 Qwen",
+    "url": "https://chat.qwen.ai",
+    "category": "通用对话",
+    "access": "direct",
+    "badge": "阿里云",
+    "desc": "Qwen 系列大模型官方入口，涵盖编程、推理与多模态理解"
+  },
+  {
+    "id": "cursor",
+    "name": "Cursor",
+    "url": "https://www.cursor.com",
+    "category": "AI 编程",
+    "access": "proxy",
+    "badge": "AI IDE",
+    "desc": "基于 VS Code 的 AI 原生编辑器，支持 Agent 自动重构与补全"
+  },
+  {
+    "id": "github-copilot",
+    "name": "GitHub Copilot",
+    "url": "https://github.com/features/copilot",
+    "category": "AI 编程",
+    "access": "direct",
+    "badge": "GitHub",
+    "desc": "与 GitHub 仓库及主流 IDE 深度集成的 AI 结对编程助手"
+  },
+  {
+    "id": "v0",
+    "name": "Vercel v0",
+    "url": "https://v0.dev",
+    "category": "AI 编程",
+    "access": "proxy",
+    "badge": "UI 生成",
+    "desc": "一句话生成 React / Tailwind 前端页面并实时预览部署"
+  },
+  {
+    "id": "bolt",
+    "name": "Bolt.new",
+    "url": "https://bolt.new",
+    "category": "AI 编程",
+    "access": "proxy",
+    "badge": "全栈沙盒",
+    "desc": "浏览器内直接运行 Node 环境的全栈应用生成与调试工具"
+  },
+  {
+    "id": "trae",
+    "name": "Trae",
+    "url": "https://www.trae.ai",
+    "category": "AI 编程",
+    "access": "direct",
+    "badge": "AI IDE",
+    "desc": "支持中文开发流与 Builder 模式的智能编程 IDE"
+  },
+  {
+    "id": "midjourney",
+    "name": "Midjourney",
+    "url": "https://www.midjourney.com",
+    "category": "图像与视频",
+    "access": "proxy",
+    "badge": "AI 绘画",
+    "desc": "高品质艺术插画、摄影质感与商业视觉生成平台"
+  },
+  {
+    "id": "kling",
+    "name": "可灵 AI",
+    "url": "https://app.klingai.com",
+    "category": "图像与视频",
+    "access": "direct",
+    "badge": "快手视频",
+    "desc": "国内直连的视频与图像生成模型，动作连贯性与写实度出色"
+  },
+  {
+    "id": "jimeng",
+    "name": "即梦 AI",
+    "url": "https://jimeng.jianying.com",
+    "category": "图像与视频",
+    "access": "direct",
+    "badge": "剪映",
+    "desc": "中文提示词友好的 AI 绘图、海报排版与视频生成工具"
+  },
+  {
+    "id": "runway",
+    "name": "Runway",
+    "url": "https://runwayml.com",
+    "category": "图像与视频",
+    "access": "proxy",
+    "badge": "AI 视频",
+    "desc": "专业级 Gen 系列视频生成、镜头控制与后期剪辑工作台"
+  },
+  {
+    "id": "suno",
+    "name": "Suno",
+    "url": "https://suno.com",
+    "category": "图像与视频",
+    "access": "proxy",
+    "badge": "AI 音乐",
+    "desc": "根据歌词或风格描述直接生成完整人声歌曲"
+  },
+  {
+    "id": "aistudio",
+    "name": "Google AI Studio",
+    "url": "https://aistudio.google.com",
+    "category": "模型与 API",
+    "access": "proxy",
+    "badge": "免费调试",
+    "desc": "Google 官方 Gemini API 调试台，提供高额度免费实验配额"
+  },
+  {
+    "id": "openai-platform",
+    "name": "OpenAI Platform",
+    "url": "https://platform.openai.com",
+    "category": "模型与 API",
+    "access": "proxy",
+    "badge": "API 控制台",
+    "desc": "OpenAI API Key 管理、用量计费与 Playground 调试控制台"
+  },
+  {
+    "id": "anthropic-console",
+    "name": "Anthropic Console",
+    "url": "https://console.anthropic.com",
+    "category": "模型与 API",
+    "access": "proxy",
+    "badge": "Claude API",
+    "desc": "Claude API 密钥管理、Prompt Workbench 与用量监控后台"
+  },
+  {
+    "id": "openrouter",
+    "name": "OpenRouter",
+    "url": "https://openrouter.ai",
+    "category": "模型与 API",
+    "access": "proxy",
+    "badge": "聚合网关",
+    "desc": "一站式聚合 OpenAI/Claude/Gemini/开源模型的兼容 API 路由"
+  },
+  {
+    "id": "siliconflow",
+    "name": "硅基流动 SiliconFlow",
+    "url": "https://cloud.siliconflow.cn",
+    "category": "模型与 API",
+    "access": "direct",
+    "badge": "国内 API",
+    "desc": "国内直连的开源大模型推理云平台，低延迟且支持 OpenAI 格式"
+  },
+  {
+    "id": "huggingface",
+    "name": "Hugging Face",
+    "url": "https://huggingface.co",
+    "category": "模型与 API",
+    "access": "proxy",
+    "badge": "开源社区",
+    "desc": "全球最大的开源模型权重、数据集与 Spaces 在线体验社区"
+  },
+  {
+    "id": "cleanip",
+    "name": "CleanIP",
+    "url": "https://cleanip.io",
+    "category": "网络与 IP 工具",
+    "access": "direct",
+    "badge": "IP 纯净度",
+    "desc": "专业 IP 纯净度评分、风险黑名单与 AI 环境一致性检测参考平台"
+  },
+  {
+    "id": "ipinfo",
+    "name": "IPinfo",
+    "url": "https://ipinfo.io",
+    "category": "网络与 IP 工具",
+    "access": "direct",
+    "badge": "ASN 查询",
+    "desc": "权威 IP 归属地、ASN 运营商与托管类型查询服务"
+  },
+  {
+    "id": "browserleaks",
+    "name": "BrowserLeaks",
+    "url": "https://browserleaks.com",
+    "category": "网络与 IP 工具",
+    "access": "direct",
+    "badge": "隐私泄漏",
+    "desc": "WebRTC、DNS、Canvas 指纹与浏览器隐私泄漏深度测试"
+  }
+]

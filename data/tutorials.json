@@ -1,0 +1,162 @@
+[
+  {
+    "id": "site-intro",
+    "category": "网站说明",
+    "tag": "使用说明",
+    "readTime": "2 分钟",
+    "title": "本网站说明：AI Radar 功能架构与隐私原则",
+    "summary": "快速了解本站的双栈 IP 检测、AI 服务状态监控、AI 导航与终端脚本，以及本地纯静态运行方式。",
+    "sections": [
+      {
+        "heading": "本站包含哪些核心模块",
+        "bullets": [
+          "IP 双栈检测：同时探测当前浏览器的 IPv4 与 IPv6 出口、国内直连 IPv4/IPv6 分流对照，以及浏览器时区、语言和 WebRTC 多地址地区信息。",
+          "状态监控：按 OpenAI、Gemini、Claude、Grok、GitHub、Cloudflare、Qwen、DeepSeek、Kimi 顺序展示官方服务状态与 24 小时 / 60 分钟时间轴，并对每个站点进行 3 次连续 RTT 采样取均值。",
+          "AI 导航：收录国内外常用 AI 对话、编程、音视频、API 控制台与网络诊断网站，支持关键词搜索与「国内直连 / 需海外网络」筛选。",
+          "终端脚本：提供与 RegionRestrictionCheck 同思路的轻量 Bash 脚本 check.sh，可在服务器或本地终端检测真实地区解锁。"
+        ]
+      },
+      {
+        "heading": "主题切换与界面特性",
+        "paragraphs": [
+          "顶部右上角提供「自动 / 浅色 / 黑夜」切换按钮。在自动模式下，页面会根据浏览器本地时间（06:00 - 18:59 浅色，19:00 - 05:59 黑夜）自动切换主题；你也可以随时手动锁定自己喜欢的主题。"
+        ]
+      },
+      {
+        "heading": "隐私与数据安全声明",
+        "tip": "本站所有 IP、WebRTC 与延迟检测均在你的本地浏览器直接向公开接口发起，不收集、不存储也不向任何第三方转发个人隐私数据。"
+      }
+    ]
+  },
+  {
+    "id": "ipv6-leak-guide",
+    "category": "网络与 IP",
+    "tag": "IPv6 排查",
+    "readTime": "3 分钟",
+    "title": "IPv6 直连泄漏排查：为什么 IPv4 走了代理，Claude 还是提示不可用？",
+    "summary": "双栈网络下浏览器默认优先走 IPv6，如果代理只接管了 IPv4 而 IPv6 直连国内，可能触发地区限制或风控。",
+    "sections": [
+      {
+        "heading": "问题现象与原因",
+        "paragraphs": [
+          "很多用户的电脑和宽带默认开启了 IPv6，但本地代理客户端或节点只转发了 IPv4 流量（或规则未接管 IPv6）。当浏览器访问同时支持 A 记录和 AAAA 记录的网站（如 Cloudflare 托管的 Claude、ChatGPT 等）时，Happy Eyeballs 机制常常优先使用 IPv6 直连。",
+          "此时在「IP 双栈检测」面板里，你会看到 IPv4 出口在海外而 IPv6 出口在国内。目标站如果收到国内 IPv6 请求，便可能直接提示地区不受支持。"
+        ]
+      },
+      {
+        "heading": "排查与解决步骤",
+        "bullets": [
+          "先在本站查看 IPv6 卡片：若提示与 IPv4 地区不一致，说明存在双栈分流差异。",
+          "方案一（彻底接管）：在代理工具中开启「IPv6 代理/接管」，或选择支持原生 IPv6 出口的节点。",
+          "方案二（屏蔽降级）：如果节点不支持 IPv6，可以在系统网络设置或代理分流规则中关闭 IPv6。",
+          "终端快速验证：使用下方命令分别强制走 IPv4 与 IPv6 查看出口地址。"
+        ],
+        "code": "# 分别测试当前终端的 IPv4 与 IPv6 出口\ncurl -4 -s https://v4.ident.me/json\ncurl -6 -s https://v6.ident.me/json"
+      },
+      {
+        "heading": "最佳状态提示",
+        "tip": "对于使用海外 AI 工具来说，要么 IPv4 与 IPv6 同属受支持地区，要么仅保留纯净的 IPv4 出口，均可避免双栈冲突。"
+      }
+    ]
+  },
+  {
+    "id": "residential-vs-idc",
+    "category": "网络与 IP",
+    "tag": "IP 质量",
+    "readTime": "4 分钟",
+    "title": "住宅 IP vs 机房 IDC IP：看懂 ASN 与纯净度，降低 AI 封号风险",
+    "summary": "为什么同样都是海外 IP，有的频频弹验证码，有的却丝滑稳定？关键就在 ASN 类型与同段邻里信誉。",
+    "sections": [
+      {
+        "heading": "三种常见的 IP 类型",
+        "bullets": [
+          "住宅 IP（Residential / ISP）：由当地宽带运营商分配给家庭用户的地址，风控信任度较高，较少弹人机验证。",
+          "机房 IP（Hosting / IDC）：由云厂商（如 AWS、GCP、DigitalOcean、Vultr、RackNerd）数据中心批量分配。由于共享代理与自动化流量较多，更容易被 Anthropic、OpenAI 提高风控等级。",
+          "广播 IP 与原生 IP：原生 IP 的注册国与实际物理位置一致；广播 IP 则是把别国号段宣告到当前机房，部分严格站点仍会按注册地识别。"
+        ]
+      },
+      {
+        "heading": "如何判断自己的节点质量",
+        "paragraphs": [
+          "在 IP 诊断卡片中，重点关注「网络类型」与「ASN / 运营商」。如果显示 hosting，说明当前出口是数据中心机房 IP；如果经常遇到连续人机验证，可优先考虑更稳定的独享节点。"
+        ],
+        "tip": "比起频繁切换几十个国家节点，长期固定使用 1–2 个稳定的原生地区节点，账号安全性通常更高。"
+      }
+    ]
+  },
+  {
+    "id": "browser-env-hygiene",
+    "category": "浏览器防风控",
+    "tag": "防风控",
+    "readTime": "3 分钟",
+    "title": "浏览器环境一致性自查：时区、语言与 WebRTC 多地址排查",
+    "summary": "就算出口 IP 很干净，如果浏览器时区仍停留在 Asia/Shanghai 或 WebRTC 暴露了额外公网地址，仍可能被判定为异常环境。",
+    "sections": [
+      {
+        "heading": "三项必须核对的浏览器指标",
+        "bullets": [
+          "系统/浏览器时区（TimeZone）：当出口在海外而浏览器上报 Asia/Shanghai 时，容易被风控模型识别为代理特征。",
+          "首选语言（Accept-Language）：如果高风控站点频繁拦截，可将浏览器首选语言顺序调整为 en-US 在前或使用独立浏览器 Profile。",
+          "WebRTC 多地址暴露：浏览器通过 STUN 协议建立实时通信探测时，可能同时返回本机 IPv4、IPv6 或局域网地址。"
+        ]
+      },
+      {
+        "heading": "推荐应对策略",
+        "paragraphs": [
+          "在本站「浏览器环境与 WebRTC 一致性」卡片中可以直接看到所有被 WebRTC 探测到的地址及其归属地。若发现与代理出口不一致的公网地址，可在浏览器扩展或隐私设置中限制 WebRTC 仅使用代理路由。"
+        ],
+        "code": "# 建议：为常用 AI 账号创建独立浏览器 Profile，并保持时区与语言设置统一"
+      }
+    ]
+  },
+  {
+    "id": "cli-check-script",
+    "category": "脚本与部署",
+    "tag": "终端脚本",
+    "readTime": "2 分钟",
+    "title": "终端一键脚本 check.sh 使用指南：精准测 AI 地区解锁",
+    "summary": "浏览器受跨域限制无法替目标站做真实页面探测，配合仓库自带的 check.sh 可在终端完成 IPv4/IPv6 与 AI 解锁检测。",
+    "sections": [
+      {
+        "heading": "为什么需要搭配终端脚本",
+        "paragraphs": [
+          "纯网页前端只能探测与外部网站的连通性和平均 RTT 延迟，受浏览器安全沙箱限制，无法直接读取 ChatGPT / Claude / Gemini 接口的地域解锁响应头。终端脚本可以补充这一步真实探测。"
+        ]
+      },
+      {
+        "heading": "常用命令参数",
+        "code": "# 一键运行综合检测（自动检测 IPv4 + IPv6 + AI 平台解锁）\nbash <(curl -Ls https://zhouzong97.github.io/check.sh)\n\n# 仅检测 IPv4 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 4\n\n# 仅检测 IPv6 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 6\n\n# 查看帮助\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -h"
+      },
+      {
+        "heading": "在开启代理的终端中测试",
+        "tip": "如果你的代理软件只接管了浏览器而未接管终端，记得先在终端设置 HTTP_PROXY / HTTPS_PROXY 环境变量或开启 TUN 虚拟网卡模式后再运行脚本。"
+      }
+    ]
+  },
+  {
+    "id": "cloudflare-worker-setup",
+    "category": "脚本与部署",
+    "tag": "进阶部署",
+    "readTime": "4 分钟",
+    "title": "零密钥泄漏接入 Cloudflare Worker：同域路由无感升级",
+    "summary": "通过 Cloudflare 控制台「从 Hello World! 开始」+ 路由绑定，在不暴露任何地址或 API Key 的情况下扩展边缘诊断能力。",
+    "sections": [
+      {
+        "heading": "为什么采用同域路由（/api/*）方案",
+        "bullets": [
+          "前端代码里只静默请求相对路径 /api/ip 和 /api/status，不写死外部 Worker 地址，也无需访客填写任何配置。",
+          "第三方风控密钥（PROXYCHECK_KEY、ABUSEIPDB_KEY、IPINFO_TOKEN）属于可选项，不填不影响任何基础功能；如需填写也全部存放在 Cloudflare Worker 的加密机密（Secrets）中，不会出现在前端源码或 GitHub 仓库。",
+          "未绑定路由时，网站自动保持纯静态模式运行。"
+        ]
+      },
+      {
+        "heading": "控制台 3 步配置",
+        "bullets": [
+          "在 Cloudflare Workers 和 Pages 页面点击「创建应用程序」->「从 Hello World! 开始」，部署后点击编辑代码，粘贴仓库 cloudflare-worker/worker.js 内容并部署。",
+          "进入「设置 -> 域和路由」，添加路由 www.cqcet.vip/api/* 指向该 Worker（需域名 DNS 托管在 Cloudflare 且开启橙色云代理）。",
+          "（可选）如果注册了 ProxyCheck / AbuseIPDB / IPinfo 账号，可在「设置 -> 变量和机密」里以机密（Secret）形式填入对应 Key；不填也完全正常。"
+        ]
+      }
+    ]
+  }
+]
