@@ -1,7 +1,7 @@
 [
   {
     "id": "site-intro",
-    "category": "网站说明",
+    "category": "网站使用与说明",
     "tag": "使用说明",
     "readTime": "2 分钟",
     "title": "本网站说明：AI Radar 功能架构与隐私原则",
@@ -30,7 +30,7 @@
   },
   {
     "id": "ipv6-leak-guide",
-    "category": "网络与 IP",
+    "category": "网站使用与说明",
     "tag": "IPv6 排查",
     "readTime": "3 分钟",
     "title": "IPv6 直连泄漏排查：为什么 IPv4 走了代理，Claude 还是提示不可用？",
@@ -61,7 +61,7 @@
   },
   {
     "id": "residential-vs-idc",
-    "category": "网络与 IP",
+    "category": "网站使用与说明",
     "tag": "IP 质量",
     "readTime": "4 分钟",
     "title": "住宅 IP vs 机房 IDC IP：看懂 ASN 与纯净度，降低 AI 封号风险",
@@ -86,7 +86,7 @@
   },
   {
     "id": "browser-env-hygiene",
-    "category": "浏览器防风控",
+    "category": "网站使用与说明",
     "tag": "防风控",
     "readTime": "3 分钟",
     "title": "浏览器环境一致性自查：时区、语言与 WebRTC 多地址排查",
@@ -111,7 +111,7 @@
   },
   {
     "id": "cli-check-script",
-    "category": "脚本与部署",
+    "category": "网站使用与说明",
     "tag": "终端脚本",
     "readTime": "2 分钟",
     "title": "终端一键脚本 check.sh 使用指南：精准测 AI 地区解锁",
@@ -135,7 +135,7 @@
   },
   {
     "id": "cloudflare-worker-setup",
-    "category": "脚本与部署",
+    "category": "网站使用与说明",
     "tag": "进阶部署",
     "readTime": "4 分钟",
     "title": "零密钥泄漏接入 Cloudflare Worker：同域路由无感升级",
@@ -158,5 +158,14 @@
         ]
       }
     ]
+  },
+  {
+    "id": "contextlure",
+    "category": "AI安全",
+    "tag": "Agent 安全",
+    "readTime": "12 分钟",
+    "title": "Agent 的正常历史对话，也能成为攻击武器",
+    "summary": "ContextLure 并不是一种完全脱离传统间接提示注入体系的新型攻击。它真正有价值的地方，在于揭示了 Agent 长期记忆和个性化能力所带来的另一类安全风险。",
+    "contentFile": "./data/articles/contextlure.json"
   }
 ]

@@ -2,7 +2,7 @@ import { initThemeController } from "./theme.js";
 import { runIpDiagnostics } from "./ip-check.js";
 import { initStatusRangeSwitcher, runAiStatusChecks } from "./ai-status.js";
 import { initAiNavigation } from "./nav.js";
-import { initTutorials } from "./tutorials.js";
+import { initTutorials, selectTutorialById } from "./tutorials.js";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
@@ -46,11 +46,16 @@ async function copyText(text) {
 }
 
 function parseRouteFromHash() {
-  const raw = (window.location.hash || "").replace(/^#\/?/, "").trim().toLowerCase();
-  return Object.prototype.hasOwnProperty.call(ROUTES, raw) ? raw : "ip";
+  const cleaned = (window.location.hash || "").replace(/^#\/?/, "").trim();
+  const [rawRoute = "", subId = ""] = cleaned.split("/");
+  const route = rawRoute.toLowerCase();
+  return {
+    route: Object.prototype.hasOwnProperty.call(ROUTES, route) ? route : "ip",
+    subId: decodeURIComponent(subId),
+  };
 }
 
-function activateRoute(route, updateHash = false) {
+function activateRoute(route, updateHash = false, subId = "") {
   const validRoute = Object.prototype.hasOwnProperty.call(ROUTES, route) ? route : "ip";
 
   document.querySelectorAll(".page-view").forEach((view) => {
@@ -63,8 +68,17 @@ function activateRoute(route, updateHash = false) {
 
   document.title = ROUTES[validRoute];
 
-  if (updateHash && window.location.hash !== `#/${validRoute}`) {
-    window.location.hash = `#/${validRoute}`;
+  if (validRoute === "tutorials" && subId) {
+    selectTutorialById(subId, { syncHash: false });
+  }
+
+  const targetHash =
+    validRoute === "tutorials" && subId
+      ? `#/${validRoute}/${encodeURIComponent(subId)}`
+      : `#/${validRoute}`;
+
+  if (updateHash && window.location.hash !== targetHash) {
+    window.location.hash = targetHash;
   }
 
   window.scrollTo(0, 0);
@@ -80,10 +94,13 @@ function initRouter() {
   });
 
   window.addEventListener("hashchange", () => {
-    activateRoute(parseRouteFromHash(), false);
+    const parsed = parseRouteFromHash();
+    activateRoute(parsed.route, false, parsed.subId);
   });
 
-  activateRoute(parseRouteFromHash(), false);
+  const initial = parseRouteFromHash();
+  activateRoute(initial.route, false, initial.subId);
+  return initial;
 }
 
 function initCliSection() {
@@ -125,7 +142,7 @@ function initCopyButtons() {
 
 function bootstrap() {
   initThemeController();
-  initRouter();
+  const initialRoute = initRouter();
   initStatusRangeSwitcher();
   initCliSection();
   initCopyButtons();
@@ -146,7 +163,7 @@ function bootstrap() {
   }
 
   initAiNavigation();
-  initTutorials(copyText);
+  initTutorials(copyText, initialRoute.route === "tutorials" ? initialRoute.subId : "");
   runIpDiagnostics();
   runAiStatusChecks();
 }
