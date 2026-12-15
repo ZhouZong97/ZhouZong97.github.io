@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout } from "./config.js";
+import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261215";
 
 let tutorialsData = [];
 let activeTutorialId = "";
@@ -188,7 +188,7 @@ async function renderTutorialContent(tutorial, onCopy) {
         article = { ...tutorial, ...loaded };
       } catch (err) {
         if (myToken !== renderToken) return;
-        contentEl.innerHTML = `<div class="empty-state">加载文章失败：${escapeHtml(err.message)}</div>`;
+        contentEl.innerHTML = `<div class="empty-state">加载文章失败：${escapeHtml(err.message)}。请刷新页面重试，或前往 <a class="doc-link" href="https://note.cqcet.vip/articles/contextlure/index.html" target="_blank" rel="noopener noreferrer">NoteBook 阅读完整版</a>。</div>`;
         return;
       }
     }
@@ -262,6 +262,9 @@ export function selectTutorialById(id, { syncHash = false } = {}) {
     const targetHash = `#/tutorials/${found.id}`;
     if (window.location.hash !== targetHash) {
       history.replaceState(null, "", targetHash);
+    }
+    if (window.scrollY > 180) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
 }
