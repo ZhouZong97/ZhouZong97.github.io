@@ -2,7 +2,7 @@ import { initThemeController } from "./theme.js";
 import { runIpDiagnostics } from "./ip-check.js";
 import { initStatusRangeSwitcher, runAiStatusChecks } from "./ai-status.js";
 import { initAiNavigation } from "./nav.js";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261215";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261215c";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",

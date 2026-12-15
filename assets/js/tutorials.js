@@ -236,15 +236,6 @@ function updateSidebarActiveState() {
   sidebar.querySelectorAll(".docs-nav-btn").forEach((b) => {
     const isActive = b.dataset.tutorialId === activeTutorialId;
     b.classList.toggle("active", isActive);
-    if (isActive) {
-      const groupEl = b.closest(".docs-cat-group");
-      const cat = groupEl?.dataset.cat;
-      if (groupEl && cat && collapsedCategories.has(cat)) {
-        collapsedCategories.delete(cat);
-        groupEl.classList.remove("collapsed");
-        groupEl.querySelector("[data-toggle-cat]")?.setAttribute("aria-expanded", "true");
-      }
-    }
   });
 }
 
@@ -362,6 +353,10 @@ export async function initTutorials(onCopy, initialId = "") {
       tutorialsData.find((t) => t.id === "site-intro") ||
       tutorialsData[0];
     activeTutorialId = defaultItem.id;
+    collapsedCategories.clear();
+    tutorialsData.forEach((item) => {
+      collapsedCategories.add(item.category || "其他");
+    });
     renderSidebar(onCopy);
     renderTutorialContent(defaultItem, onCopy);
   } catch (err) {
