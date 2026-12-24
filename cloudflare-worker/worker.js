@@ -5,7 +5,7 @@
  *   GET /api/ip      -> Requesting client CF telemetry + optional risk DB enrichment
  *   GET /api/ip-geo  -> Cached HTTPS proxy for ip-api.com (avoids Mixed Content on HTTPS)
  *   GET /api/status  -> Cached official status aggregation in exact order:
- *                       OpenAI -> Gemini -> Claude -> Grok -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
+ *                       OpenAI -> Claude -> Gemini -> Grok -> Muse -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
  *
  * Optional Worker Secrets (leave unset if not needed):
  *   - PROXYCHECK_KEY : https://proxycheck.io/
@@ -286,16 +286,77 @@ async function handleIpGeo(request, ctx) {
   return jsonResponse(request, data, 200, { "Cache-Control": "public, max-age=600" });
 }
 
+async function fetchMuseItem() {
+  const page = "https://muse.ai/";
+  const probe = async (method) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+      return await fetch(page, { method, redirect: "follow", signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  try {
+    let res = await probe("HEAD");
+    if (res.status === 405) {
+      res = await probe("GET");
+    }
+    if (res.status >= 200 && res.status < 400) {
+      return {
+        key: "muse",
+        name: "Muse",
+        indicator: "none",
+        description: "官网可达（muse.ai），Meta 暂未开放独立公共 Status JSON",
+        page,
+        mode: "official_link",
+        incidents: [],
+      };
+    }
+    if (res.status === 401 || res.status === 403 || res.status === 429) {
+      return {
+        key: "muse",
+        name: "Muse",
+        indicator: "link_only",
+        description: `官网返回访问校验 (HTTP ${res.status})，点击前往 muse.ai 查看`,
+        page,
+        mode: "official_link",
+        incidents: [],
+      };
+    }
+    return {
+      key: "muse",
+      name: "Muse",
+      indicator: "major",
+      description: `官网响应异常 (HTTP ${res.status})，点击前往 muse.ai 查看`,
+      page,
+      mode: "official_link",
+      incidents: [],
+    };
+  } catch {
+    return {
+      key: "muse",
+      name: "Muse",
+      indicator: "major",
+      description: "官网探测超时或不可达，点击前往 muse.ai 查看",
+      page,
+      mode: "official_link",
+      incidents: [],
+    };
+  }
+}
+
 async function handleStatus(request, ctx) {
   const cache = caches.default;
-  const cacheKey = new Request("https://ai-radar-internal.local/api/status-v3");
+  const cacheKey = new Request("https://ai-radar-internal.local/api/status-v4");
   const cached = await cache.match(cacheKey);
   if (cached) {
     const data = await cached.json();
     return jsonResponse(request, data, 200, { "Cache-Control": "public, max-age=60" });
   }
 
-  // Exact order: OpenAI -> Gemini -> Claude -> Grok -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
+  // Exact order: OpenAI -> Claude -> Gemini -> Grok -> Muse -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
   const services = await Promise.all([
     fetchStatuspageItem(
       "openai",
@@ -304,7 +365,6 @@ async function handleStatus(request, ctx) {
       "https://status.openai.com/api/v2/incidents.json",
       "https://status.openai.com"
     ),
-    fetchGeminiItem(),
     fetchStatuspageItem(
       "claude",
       "Claude",
@@ -312,6 +372,7 @@ async function handleStatus(request, ctx) {
       "https://status.claude.com/api/v2/incidents.json",
       "https://status.claude.com"
     ),
+    fetchGeminiItem(),
     fetchStatuspageItem(
       "grok",
       "Grok",
@@ -319,6 +380,7 @@ async function handleStatus(request, ctx) {
       "https://status.x.ai/api/compat/incidents.json",
       "https://status.x.ai"
     ),
+    fetchMuseItem(),
     fetchStatuspageItem(
       "github",
       "GitHub",

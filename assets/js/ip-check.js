@@ -1,12 +1,246 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224b";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224c";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
-const GEO_CACHE_KEY = "ipapi_geo_cache_v1";
+const GEO_CACHE_KEY = "ipapi_geo_cache_v2";
 const GEO_CACHE_TTL_MS = 10 * 60 * 1000;
-const GEO_CACHE_MAX = 30;
+const GEO_CACHE_MAX = 40;
 const PRIVACY_MASK_ALL_KEY = "privacy_mask_all";
 const PRIVACY_MASK_CN_KEY = "privacy_mask_cn";
+
+const COUNTRY_CODE_ZH = {
+  CN: "中国",
+  HK: "中国香港",
+  TW: "中国台湾",
+  MO: "中国澳门",
+  US: "美国",
+  JP: "日本",
+  SG: "新加坡",
+  KR: "韩国",
+  GB: "英国",
+  UK: "英国",
+  DE: "德国",
+  FR: "法国",
+  NL: "荷兰",
+  CA: "加拿大",
+  AU: "澳大利亚",
+  NZ: "新西兰",
+  RU: "俄罗斯",
+  IN: "印度",
+  MY: "马来西亚",
+  TH: "泰国",
+  VN: "越南",
+  ID: "印度尼西亚",
+  PH: "菲律宾",
+  CH: "瑞士",
+  SE: "瑞典",
+  NO: "挪威",
+  FI: "芬兰",
+  DK: "丹麦",
+  IT: "意大利",
+  ES: "西班牙",
+  PT: "葡萄牙",
+  PL: "波兰",
+  IE: "爱尔兰",
+  AT: "奥地利",
+  BE: "比利时",
+  CZ: "捷克",
+  BR: "巴西",
+  MX: "墨西哥",
+  AR: "阿根廷",
+  CL: "智利",
+  AE: "阿联酋",
+  TR: "土耳其",
+  IL: "以色列",
+  UA: "乌克兰",
+  ZA: "南非",
+  LU: "卢森堡",
+  IS: "冰岛",
+  BG: "保加利亚",
+  RO: "罗马尼亚",
+};
+
+const COUNTRY_NAME_ZH = [
+  [/\bUnited States(?: of America)?\b/gi, "美国"],
+  [/\bPeople's Republic of China\b/gi, "中国"],
+  [/\bHong Kong(?: SAR)?\b/gi, "中国香港"],
+  [/\bMacao|Macau\b/gi, "中国澳门"],
+  [/\bTaiwan\b/gi, "中国台湾"],
+  [/\bChina\b/gi, "中国"],
+  [/\bJapan\b/gi, "日本"],
+  [/\bSingapore\b/gi, "新加坡"],
+  [/\bSouth Korea|Republic of Korea|Korea\b/gi, "韩国"],
+  [/\bUnited Kingdom|Great Britain\b/gi, "英国"],
+  [/\bGermany\b/gi, "德国"],
+  [/\bFrance\b/gi, "法国"],
+  [/\bNetherlands\b/gi, "荷兰"],
+  [/\bCanada\b/gi, "加拿大"],
+  [/\bAustralia\b/gi, "澳大利亚"],
+  [/\bNew Zealand\b/gi, "新西兰"],
+  [/\bRussia|Russian Federation\b/gi, "俄罗斯"],
+  [/\bIndia\b/gi, "印度"],
+  [/\bMalaysia\b/gi, "马来西亚"],
+  [/\bThailand\b/gi, "泰国"],
+  [/\bVietnam|Viet Nam\b/gi, "越南"],
+  [/\bIndonesia\b/gi, "印度尼西亚"],
+  [/\bPhilippines\b/gi, "菲律宾"],
+  [/\bSwitzerland\b/gi, "瑞士"],
+  [/\bSweden\b/gi, "瑞典"],
+  [/\bNorway\b/gi, "挪威"],
+  [/\bFinland\b/gi, "芬兰"],
+  [/\bDenmark\b/gi, "丹麦"],
+  [/\bItaly\b/gi, "意大利"],
+  [/\bSpain\b/gi, "西班牙"],
+  [/\bPortugal\b/gi, "葡萄牙"],
+  [/\bPoland\b/gi, "波兰"],
+  [/\bIreland\b/gi, "爱尔兰"],
+  [/\bBrazil\b/gi, "巴西"],
+  [/\bMexico\b/gi, "墨西哥"],
+  [/\bUnited Arab Emirates\b/gi, "阿联酋"],
+  [/\bTurkey|Türkiye\b/gi, "土耳其"],
+  [/\bIsrael\b/gi, "以色列"],
+  [/\bUkraine\b/gi, "乌克兰"],
+  [/\bSouth Africa\b/gi, "南非"],
+];
+
+const ISP_ZH_RULES = [
+  [/Chinanet|China Telecom(?:\s*(?:\(Group\)|Group))?|CHINATELECOM/gi, "中国电信"],
+  [/China Unicom(?:\s*(?:\(China169\)|China169|Group))?|CNCGROUP|UNICOM/gi, "中国联通"],
+  [/China Mobile(?:\s*(?:Communications(?:\s*Corporation)?|Group))?|CMNET|CMCC/gi, "中国移动"],
+  [/China Education and Research Network|CERNET/gi, "中国教育网"],
+  [/China Broadcasting Network|CBN/gi, "中国广电"],
+  [/Chunghwa Telecom|HiNet/gi, "中华电信"],
+  [/Alibaba\s*(?:Cloud|\(China\))?|Aliyun|AliDNS/gi, "阿里云"],
+  [/Tencent\s*Cloud|DNSPod/gi, "腾讯云"],
+  [/Huawei\s*Cloud/gi, "华为云"],
+  [/Baidu\s*Cloud/gi, "百度智能云"],
+  [/Cloudflare(?:,?\s*Inc\.?)?/gi, "Cloudflare"],
+  [/Google\s*LLC|Google\s*Cloud/gi, "Google"],
+  [/Amazon\s*(?:Web\s*Services|Technologies,?\s*Inc\.?|\.com)|AWS/gi, "亚马逊云 (AWS)"],
+  [/Microsoft\s*Corporation|Azure/gi, "微软云 (Azure)"],
+  [/Oracle\s*Corporation|Oracle\s*Cloud/gi, "甲骨文云 (Oracle)"],
+  [/DigitalOcean(?:,?\s*LLC)?/gi, "DigitalOcean"],
+  [/Vultr|The Constant Company/gi, "Vultr"],
+  [/Linode|Akamai\s*Connected\s*Cloud/gi, "Akamai / Linode"],
+  [/EDNS Client Subnet/gi, "EDNS 客户端子网"],
+];
+
+function translateCountryCodeToZh(cc) {
+  const code = String(cc || "").trim().toUpperCase();
+  if (!code) return "";
+  return COUNTRY_CODE_ZH[code] || code;
+}
+
+function localizeIspToZh(raw) {
+  let text = String(raw || "").trim();
+  if (!text) return "";
+  // Normalize common Chinese ISP suffixes first
+  if (/中国电信|电信/.test(text) && !/中国电信/.test(text)) {
+    text = text.replace(/电信/, "中国电信");
+  }
+  for (const [pattern, replacement] of ISP_ZH_RULES) {
+    text = text.replace(pattern, replacement);
+  }
+  text = text
+    .replace(/\bBACKBONE\b/gi, "骨干网")
+    .replace(/\bProvince Network\b/gi, "省网")
+    .replace(/\bShanghai\b/gi, "上海")
+    .replace(/\bBeijing\b/gi, "北京")
+    .replace(/\bGuangdong\b/gi, "广东")
+    .replace(/\bShenzhen\b/gi, "深圳")
+    .replace(/\bGuangzhou\b/gi, "广州")
+    .replace(/\bZhejiang\b/gi, "浙江")
+    .replace(/\bHangzhou\b/gi, "杭州")
+    .replace(/\bJiangsu\b/gi, "江苏")
+    .replace(/\bNanjing\b/gi, "南京")
+    .replace(/\bSichuan\b/gi, "四川")
+    .replace(/\bChengdu\b/gi, "成都")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return text;
+}
+
+function localizeGeoText(raw, cc = "") {
+  let text = String(raw || "").trim();
+  if (!text) return translateCountryCodeToZh(cc);
+  for (const [pattern, replacement] of COUNTRY_NAME_ZH) {
+    text = text.replace(pattern, replacement);
+  }
+  text = text
+    .replace(/\bShanghai\b/gi, "上海")
+    .replace(/\bBeijing\b/gi, "北京")
+    .replace(/\bTianjin\b/gi, "天津")
+    .replace(/\bChongqing\b/gi, "重庆")
+    .replace(/\bGuangdong\b/gi, "广东")
+    .replace(/\bGuangzhou\b/gi, "广州")
+    .replace(/\bShenzhen\b/gi, "深圳")
+    .replace(/\bZhejiang\b/gi, "浙江")
+    .replace(/\bHangzhou\b/gi, "杭州")
+    .replace(/\bJiangsu\b/gi, "江苏")
+    .replace(/\bNanjing\b/gi, "南京")
+    .replace(/\bSuzhou\b/gi, "苏州")
+    .replace(/\bSichuan\b/gi, "四川")
+    .replace(/\bChengdu\b/gi, "成都")
+    .replace(/\bHubei\b/gi, "湖北")
+    .replace(/\bWuhan\b/gi, "武汉")
+    .replace(/\bShaanxi\b/gi, "陕西")
+    .replace(/\bXi'an\b/gi, "西安")
+    .replace(/\bFujian\b/gi, "福建")
+    .replace(/\bXiamen\b/gi, "厦门")
+    .replace(/\bShandong\b/gi, "山东")
+    .replace(/\bQingdao\b/gi, "青岛")
+    .replace(/\bTokyo\b/gi, "东京")
+    .replace(/\bOsaka\b/gi, "大阪")
+    .replace(/\bSeoul\b/gi, "首尔")
+    .replace(/\bLos Angeles\b/gi, "洛杉矶")
+    .replace(/\bSan Jose\b/gi, "圣何塞")
+    .replace(/\bSan Francisco\b/gi, "旧金山")
+    .replace(/\bSeattle\b/gi, "西雅图")
+    .replace(/\bNew York\b/gi, "纽约")
+    .replace(/\bChicago\b/gi, "芝加哥")
+    .replace(/\bDallas\b/gi, "达拉斯")
+    .replace(/\bAshburn\b/gi, "阿什本")
+    .replace(/\bMiami\b/gi, "迈阿密")
+    .replace(/\bPhoenix\b/gi, "凤凰城")
+    .replace(/\bLondon\b/gi, "伦敦")
+    .replace(/\bFrankfurt\b/gi, "法兰克福")
+    .replace(/\bAmsterdam\b/gi, "阿姆斯特丹")
+    .replace(/\bParis\b/gi, "巴黎")
+    .replace(/\bSydney\b/gi, "悉尼")
+    .replace(/\bToronto\b/gi, "多伦多")
+    .replace(/\bCalifornia\b/gi, "加利福尼亚")
+    .replace(/\bTexas\b/gi, "德克萨斯")
+    .replace(/\bVirginia\b/gi, "弗吉尼亚")
+    .replace(/\bWashington\b/gi, "华盛顿")
+    .replace(/\bOregon\b/gi, "俄勒冈")
+    .replace(/\bIllinois\b/gi, "伊利诺伊")
+    .replace(/\bFlorida\b/gi, "佛罗里达")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  // If the remaining text is strictly a 2-letter country code, translate it
+  if (/^[A-Z]{2}$/i.test(text)) {
+    return translateCountryCodeToZh(text);
+  }
+  return text;
+}
+
+function formatTerminalGeo(location, isp = "", cc = "") {
+  const locPart = localizeGeoText(location, cc)
+    .replace(/\s*[·,]\s*/g, " ")
+    .trim();
+  const ispPart = localizeIspToZh(isp).trim();
+  const parts = [];
+  if (locPart) parts.push(locPart);
+  if (ispPart && !locPart.includes(ispPart)) {
+    parts.push(ispPart);
+  }
+  return parts.join("  ") || translateCountryCodeToZh(cc) || "未知归属";
+}
+
+function formatRttSuffix(rttMs) {
+  return typeof rttMs === "number" && rttMs > 0 ? `(${rttMs} ms)` : "";
+}
 
 const PUBLIC_DNS_KEYWORDS = [
   "google",
@@ -27,10 +261,11 @@ const PUBLIC_DNS_KEYWORDS = [
 ];
 
 const MULTI_IP_SOURCES = [
-  { key: "cloudflare", name: "Cloudflare Trace" },
-  { key: "ipinfo", name: "IPinfo" },
-  { key: "ipwhois", name: "ipwho.is" },
-  { key: "identme", name: "ident.me (IPv4)" },
+  { key: "ipip", name: "IPIP.net（国内直连）", shortTag: "境内直连 · IPIP.net", isDomestic: true },
+  { key: "cloudflare", name: "Cloudflare Trace", shortTag: "多源 · Cloudflare", isDomestic: false },
+  { key: "ipinfo", name: "IPinfo", shortTag: "多源 · IPinfo", isDomestic: false },
+  { key: "ipwhois", name: "ipwho.is", shortTag: "多源 · ipwho.is", isDomestic: false },
+  { key: "identme", name: "ident.me (IPv4)", shortTag: "多源 · ident.me", isDomestic: false },
 ];
 
 let ipRunId = 0;
@@ -39,6 +274,10 @@ let dnsLeakRunId = 0;
 let hasRunIpDiagnostics = false;
 let activeDeepStack = "v4";
 let latestExitState = { v4: null, v6: null };
+let latestCnState = { v4: null, v6: null };
+let latestWebRtcPublic = [];
+let latestDnsResolvers = [];
+let latestSummaryEntries = [];
 const multiSourceState = new Map();
 
 function setText(id, text) {
@@ -137,16 +376,16 @@ function parseIpApiResponse(data) {
   if (!validObj(data) || data.status !== "success") return null;
 
   const cc = (data.countryCode || "").toUpperCase();
-  const country = (data.country || cc || "").trim();
-  const region = (data.regionName || "").trim();
-  const city = (data.city || "").trim();
-  const locationLabel = dedupeLocParts([country, region, city]).join(" · ") || cc || "未知地区";
+  const country = localizeGeoText(data.country || "", cc) || translateCountryCodeToZh(cc);
+  const region = localizeGeoText(data.regionName || "");
+  const city = localizeGeoText(data.city || "");
+  const locationLabel = dedupeLocParts([country, region, city]).join(" · ") || translateCountryCodeToZh(cc) || "未知地区";
 
   const asStr = (data.as || "").trim();
   const asnMatch = asStr.match(/^(AS\d+)/i);
   const asn = asnMatch ? asnMatch[1].toUpperCase() : "";
   const asOrg = asStr.replace(/^AS\d+\s*/i, "").trim();
-  const org = (data.isp || data.org || asOrg || "").trim();
+  const org = localizeIspToZh((data.isp || data.org || asOrg || "").trim());
 
   const type = data.hosting
     ? "hosting"
@@ -227,19 +466,19 @@ async function lookupGeo(ip, cache, allowNetwork = true) {
       const data = await fetchJsonWithTimeout(`https://ipwho.is/${encodeURIComponent(ip)}`, 4500);
       if (data && data.success !== false) {
         const cc = (data.country_code || "").toUpperCase();
-        const country = (data.country || "").trim();
-        const region = (data.region || "").trim();
-        const city = (data.city || "").trim();
+        const country = localizeGeoText(data.country || "", cc) || translateCountryCodeToZh(cc);
+        const region = localizeGeoText(data.region || "");
+        const city = localizeGeoText(data.city || "");
         const geo = {
           cc,
           country,
           region,
           city,
           asn: data.connection?.asn ? `AS${data.connection.asn}` : "",
-          org: data.connection?.isp || data.connection?.org || "",
+          org: localizeIspToZh(data.connection?.isp || data.connection?.org || ""),
           type: data.type || "",
           tz: data.timezone?.id || "",
-          locationLabel: dedupeLocParts([country, region, city]).join(" · ") || cc || "未知地区",
+          locationLabel: dedupeLocParts([country, region, city]).join(" · ") || translateCountryCodeToZh(cc) || "未知地区",
         };
         saveCachedGeo(ip, geo);
         return geo;
@@ -264,9 +503,11 @@ async function detectIpStack(family, geoCache) {
 
   let detectedIp = "";
   let identFallback = null;
+  let rttMs = null;
 
   for (const url of ipUrls) {
     try {
+      const t0 = performance.now();
       let candidate = "";
       if (url.includes("ident.me")) {
         const j = await fetchJsonWithTimeout(url, timeout);
@@ -278,10 +519,12 @@ async function detectIpStack(family, geoCache) {
       } else {
         candidate = await fetchTextWithTimeout(url, timeout);
       }
+      const elapsed = Math.max(1, Math.round(performance.now() - t0));
 
       const isV6 = candidate.includes(":");
       if (candidate && ((family === 6 && isV6) || (family === 4 && !isV6))) {
         detectedIp = candidate;
+        rttMs = elapsed;
         break;
       }
     } catch {
@@ -293,11 +536,12 @@ async function detectIpStack(family, geoCache) {
 
   const base = {
     ip: detectedIp,
+    rttMs,
     cc: (identFallback?.cc || "").toUpperCase(),
-    country: identFallback?.country || "",
-    city: identFallback?.city || "",
+    country: localizeGeoText(identFallback?.country || "", identFallback?.cc || ""),
+    city: localizeGeoText(identFallback?.city || ""),
     asn: identFallback?.asn ? `AS${identFallback.asn}` : "",
-    org: identFallback?.aso || "",
+    org: localizeIspToZh(identFallback?.aso || ""),
     type: identFallback?.type || "",
     tz: identFallback?.tz || "",
     locationLabel: "",
@@ -316,7 +560,7 @@ async function detectIpStack(family, geoCache) {
   }
 
   if (!base.locationLabel) {
-    base.locationLabel = dedupeLocParts([base.country, base.city]).join(" · ") || base.cc || "未知";
+    base.locationLabel = dedupeLocParts([base.country, base.city]).join(" · ") || translateCountryCodeToZh(base.cc) || "未知";
   }
   return base;
 }
@@ -325,19 +569,28 @@ async function detectChinaDomesticStack(family, geoCache) {
   if (family === 4) {
     let ip = "";
     let ipipLocation = "";
+    let rttMs = null;
 
     try {
+      const t0 = performance.now();
       const candidate = await fetchTextWithTimeout("https://4.wsmdn.top", 4000);
-      if (candidate && !candidate.includes(":")) ip = candidate;
+      const elapsed = Math.max(1, Math.round(performance.now() - t0));
+      if (candidate && !candidate.includes(":")) {
+        ip = candidate;
+        rttMs = elapsed;
+      }
     } catch {
       // Fallback to ipip.net IPv4 endpoint
     }
 
     if (!ip) {
       try {
+        const t0 = performance.now();
         const res = await fetchJsonWithTimeout("https://myip4.ipip.net/json", 4000);
+        const elapsed = Math.max(1, Math.round(performance.now() - t0));
         if (res?.ret === "ok" && res.data?.ip && !res.data.ip.includes(":")) {
           ip = res.data.ip;
+          rttMs = elapsed;
           if (Array.isArray(res.data.location)) {
             ipipLocation = res.data.location.filter(Boolean).join(" · ");
           }
@@ -353,25 +606,37 @@ async function detectChinaDomesticStack(family, geoCache) {
       [geo?.locationLabel, geo?.org].filter(Boolean).join(" · ") ||
       ipipLocation ||
       "中国大陆";
-    return { ip, location };
+    const geoSummary = geo
+      ? formatTerminalGeo(geo.locationLabel, geo.org, geo.cc || "CN")
+      : formatTerminalGeo(ipipLocation || "中国大陆", "", "CN");
+    return { ip, location, geoSummary, cc: geo?.cc || "CN", rttMs };
   }
 
   // Domestic IPv6
   let ip6 = "";
   let ipip6Location = "";
+  let rttMs = null;
 
   try {
+    const t0 = performance.now();
     const candidate = await fetchTextWithTimeout("https://6.wsmdn.top", 4000);
-    if (candidate && candidate.includes(":")) ip6 = candidate;
+    const elapsed = Math.max(1, Math.round(performance.now() - t0));
+    if (candidate && candidate.includes(":")) {
+      ip6 = candidate;
+      rttMs = elapsed;
+    }
   } catch {
     // Fallback to myip.ipip.net
   }
 
   if (!ip6) {
     try {
+      const t0 = performance.now();
       const res = await fetchJsonWithTimeout("https://myip.ipip.net/json", 4000);
+      const elapsed = Math.max(1, Math.round(performance.now() - t0));
       if (res?.ret === "ok" && res.data?.ip && res.data.ip.includes(":")) {
         ip6 = res.data.ip;
+        rttMs = elapsed;
         if (Array.isArray(res.data.location)) {
           ipip6Location = res.data.location.filter(Boolean).join(" · ");
         }
@@ -387,7 +652,10 @@ async function detectChinaDomesticStack(family, geoCache) {
     [geo?.locationLabel, geo?.org].filter(Boolean).join(" · ") ||
     ipip6Location ||
     "中国大陆 IPv6";
-  return { ip: ip6, location };
+  const geoSummary = geo
+    ? formatTerminalGeo(geo.locationLabel, geo.org, geo.cc || "CN")
+    : formatTerminalGeo(ipip6Location || "中国大陆 IPv6", "", "CN");
+  return { ip: ip6, location, geoSummary, cc: geo?.cc || "CN", rttMs };
 }
 
 function isValidIpv4(ip) {
@@ -638,16 +906,11 @@ async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
   }
 
   const publicList = webrtc.publicIps.slice(0, 6);
-  let uncachedNetworkBudget = 3;
   const publicGeoPairs = await Promise.all(
-    publicList.map(async (ip) => {
-      const alreadyKnown = geoCache.has(ip) || Boolean(getCachedGeo(ip));
-      const canNetwork = alreadyKnown || uncachedNetworkBudget-- > 0;
-      return { ip, geo: await lookupGeo(ip, geoCache, canNetwork) };
-    })
+    publicList.map(async (ip) => ({ ip, geo: await lookupGeo(ip, geoCache, true) }))
   );
 
-  if (currentRunId !== ipRunId) return { leak: false };
+  if (currentRunId !== ipRunId) return { leak: false, publicPairs: [] };
 
   const leaked = publicList.filter((ip) => !knownExitIps.has(ip));
   const rows = [];
@@ -662,7 +925,7 @@ async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
       : `<span class="badge badge-warn">额外公网地址</span>`;
     const geoText = geo
       ? [geo.locationLabel, geo.org].filter(Boolean).join(" · ")
-      : "地区解析略过或未知";
+      : "地区解析未知";
 
     rows.push(`
       <div class="webrtc-item">
@@ -703,7 +966,7 @@ async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
     container.innerHTML = rows.join("");
   }
 
-  return { leak: leaked.length > 0 };
+  return { leak: leaked.length > 0, publicPairs: publicGeoPairs };
 }
 
 async function runSameOriginEdgeCheck(currentRunId) {
@@ -877,62 +1140,289 @@ export function initPrivacyControls() {
   apply();
 }
 
+function buildTerminalEntries() {
+  const entries = [];
+  const push = (tag, ip, geoText, rttMs, isCn) => {
+    if (!ip) return;
+    entries.push({
+      tag,
+      ip,
+      geoText: geoText || "未知归属",
+      rttMs: typeof rttMs === "number" && rttMs > 0 ? rttMs : null,
+      isCn: Boolean(isCn),
+    });
+  };
+
+  // 1. IPIP.net direct
+  const ipipEntry = multiSourceState.get("ipip");
+  if (ipipEntry?.status === "ok" && ipipEntry.ip) {
+    push(
+      "境内直连 · IPIP.net",
+      ipipEntry.ip,
+      ipipEntry.geoSummary || ipipEntry.meta,
+      ipipEntry.rttMs,
+      ipipEntry.cc === "CN"
+    );
+  }
+
+  // 2. Domestic IPv4 / IPv6
+  if (latestCnState.v4?.ip) {
+    push(
+      "境内 IPv4",
+      latestCnState.v4.ip,
+      latestCnState.v4.geoSummary || latestCnState.v4.location,
+      latestCnState.v4.rttMs,
+      latestCnState.v4.cc === "CN"
+    );
+  }
+  if (latestCnState.v6?.ip) {
+    push(
+      "境内 IPv6",
+      latestCnState.v6.ip,
+      latestCnState.v6.geoSummary || latestCnState.v6.location,
+      latestCnState.v6.rttMs,
+      latestCnState.v6.cc === "CN"
+    );
+  }
+
+  // 3. Overseas primary IPv4 / dual-stack IPv6
+  if (latestExitState.v4?.ip) {
+    push(
+      "海外主力 · IPv4",
+      latestExitState.v4.ip,
+      formatTerminalGeo(latestExitState.v4.locationLabel, latestExitState.v4.org, latestExitState.v4.cc),
+      latestExitState.v4.rttMs,
+      latestExitState.v4.cc === "CN"
+    );
+  }
+  if (latestExitState.v6?.ip) {
+    push(
+      "双栈 · IPv6",
+      latestExitState.v6.ip,
+      formatTerminalGeo(latestExitState.v6.locationLabel, latestExitState.v6.org, latestExitState.v6.cc),
+      latestExitState.v6.rttMs,
+      latestExitState.v6.cc === "CN"
+    );
+  }
+
+  // 4. Overseas multi-source probes
+  MULTI_IP_SOURCES.filter((s) => !s.isDomestic).forEach((src) => {
+    const entry = multiSourceState.get(src.key);
+    if (entry?.status === "ok" && entry.ip) {
+      push(
+        src.shortTag,
+        entry.ip,
+        entry.geoSummary || entry.meta,
+        entry.rttMs,
+        entry.cc === "CN"
+      );
+    }
+  });
+
+  // 5. WebRTC public IPs
+  latestWebRtcPublic.forEach(({ ip, geo }) => {
+    push(
+      "WebRTC 公网",
+      ip,
+      geo ? formatTerminalGeo(geo.locationLabel, geo.org, geo.cc) : "未知归属",
+      null,
+      geo?.cc === "CN"
+    );
+  });
+
+  // 6. DNS resolvers
+  latestDnsResolvers.forEach((r) => {
+    const isCn = r.cc === "CN" || /中国|china/i.test(`${r.geo} ${r.isp}`);
+    push(
+      "DNS 解析出口",
+      r.ip,
+      formatTerminalGeo(r.geo, r.isp, r.cc),
+      null,
+      isCn
+    );
+  });
+
+  return entries;
+}
+
+function renderIpGeoTerminalSummary() {
+  const el = document.getElementById("ip-geo-terminal");
+  if (!el) return;
+
+  const entries = buildTerminalEntries();
+  latestSummaryEntries = entries;
+
+  if (!hasRunIpDiagnostics && entries.length === 0) {
+    setBadge("ip-summary-badge", "待检测", "neutral");
+    el.textContent = "待手动点击「开始检测所有 IP 信息」后生成全中文 IP 归属地与测速汇总...";
+    return;
+  }
+
+  if (entries.length === 0) {
+    setBadge("ip-summary-badge", "采集中", "neutral");
+    el.textContent = "正在采集多源出口、双栈、WebRTC 与 DNS 解析出口...";
+    return;
+  }
+
+  setBadge("ip-summary-badge", `已汇总 ${entries.length} 条`, "ok");
+  el.innerHTML = entries
+    .map((item) => {
+      const ipPrivacy = item.isCn ? "ip cn" : "ip";
+      const geoPrivacy = item.isCn ? ' data-privacy="cn"' : "";
+      const rttHtml = item.rttMs
+        ? `<span class="ip-term-rtt">${escapeHtml(formatRttSuffix(item.rttMs))}</span>`
+        : "";
+      return `
+        <div class="ip-term-line">
+          <span class="ip-term-tag">[${escapeHtml(item.tag)}]</span>
+          <span>当前 IP：</span><code class="ip-term-ip" data-privacy="${ipPrivacy}">${escapeHtml(item.ip)}</code>
+          <span class="ip-term-geo"${geoPrivacy}>来自于：${escapeHtml(item.geoText)}</span>
+          ${rttHtml}
+        </div>
+      `;
+    })
+    .join("");
+}
+
+export function getIpGeoSummaryPlainText() {
+  if (!latestSummaryEntries.length) return "";
+  return latestSummaryEntries
+    .map((item) => {
+      const rtt = item.rttMs ? `  ${formatRttSuffix(item.rttMs)}` : "";
+      return `[${item.tag}] 当前 IP：${item.ip}  来自于：${item.geoText}${rtt}`;
+    })
+    .join("\n");
+}
+
 async function fetchMultiSourceEntry(key, geoCache) {
+  if (key === "ipip") {
+    const t0 = performance.now();
+    const text = await fetchTextWithTimeout("https://myip.ipip.net/", 5000);
+    const rttMs = Math.max(1, Math.round(performance.now() - t0));
+    const ipMatch = text.match(/(?:当前\s*IP[:：]\s*)([0-9a-fA-F:.]+)/i);
+    const ip = ipMatch?.[1]?.trim() || "";
+    if (!ip || !isValidIpLiteral(ip)) throw new Error("无法解析 IPIP.net 响应");
+
+    const fromMatch = text.match(/来自于[:：]\s*(.+)$/);
+    const rawFrom = fromMatch?.[1]?.trim().replace(/\s{2,}/g, "  ") || "";
+    const isCn = /中国|china/i.test(rawFrom);
+
+    let geoSummary = rawFrom;
+    let cc = isCn ? "CN" : "";
+    if (!geoSummary) {
+      const geo = await lookupGeo(ip, geoCache, true).catch(() => null);
+      if (geo) {
+        cc = geo.cc || cc;
+        geoSummary = formatTerminalGeo(geo.locationLabel, geo.org, cc);
+      } else {
+        geoSummary = "未知归属";
+      }
+    }
+
+    return {
+      ip,
+      cc,
+      rttMs,
+      geoSummary,
+      meta: `来自于：${geoSummary}`,
+    };
+  }
+
   if (key === "cloudflare") {
+    const t0 = performance.now();
     const text = await fetchTextWithTimeout("https://1.1.1.1/cdn-cgi/trace", 5000);
+    const rttMs = Math.max(1, Math.round(performance.now() - t0));
     const ip = (text.match(/^ip=(.+)$/m) || [])[1]?.trim() || "";
     const loc = (text.match(/^loc=(.+)$/m) || [])[1]?.trim().toUpperCase() || "";
     const colo = (text.match(/^colo=(.+)$/m) || [])[1]?.trim() || "";
     if (!ip) throw new Error("无法解析 Trace");
     const geo = await lookupGeo(ip, geoCache, true).catch(() => null);
+    const cc = geo?.cc || loc;
+    const geoSummary = geo
+      ? formatTerminalGeo(geo.locationLabel, geo.org, cc)
+      : formatTerminalGeo(translateCountryCodeToZh(loc), "", cc);
     return {
       ip,
-      cc: geo?.cc || loc,
-      meta: [geo?.locationLabel || loc, colo ? `Colo ${colo}` : "", geo?.asn, geo?.org]
-        .filter(Boolean)
-        .join(" · "),
+      cc,
+      rttMs,
+      geoSummary,
+      meta: [`来自于：${geoSummary}`, colo ? `节点 ${colo}` : "", geo?.asn].filter(Boolean).join(" · "),
     };
   }
 
   if (key === "ipinfo") {
+    const t0 = performance.now();
     const data = await fetchJsonWithTimeout("https://ipinfo.io/json", 5000);
+    const rttMs = Math.max(1, Math.round(performance.now() - t0));
     if (!data?.ip) throw new Error("空响应");
-    const cc = String(data.country || "").toUpperCase();
+    const geo = await lookupGeo(data.ip, geoCache, true).catch(() => null);
+    const cc = geo?.cc || String(data.country || "").toUpperCase();
+    const fallbackLoc = dedupeLocParts([
+      translateCountryCodeToZh(cc),
+      localizeGeoText(data.region || ""),
+      localizeGeoText(data.city || ""),
+    ]).join(" ");
+    const fallbackOrg = localizeIspToZh(String(data.org || "").replace(/^AS\d+\s*/i, ""));
+    const geoSummary = geo
+      ? formatTerminalGeo(geo.locationLabel, geo.org, cc)
+      : formatTerminalGeo(fallbackLoc, fallbackOrg, cc);
     return {
       ip: data.ip,
       cc,
-      meta: [dedupeLocParts([cc, data.region, data.city]).join(" · "), data.org]
-        .filter(Boolean)
-        .join(" · "),
+      rttMs,
+      geoSummary,
+      meta: [`来自于：${geoSummary}`, geo?.asn].filter(Boolean).join(" · "),
     };
   }
 
   if (key === "ipwhois") {
+    const t0 = performance.now();
     const data = await fetchJsonWithTimeout("https://ipwho.is/", 5000);
+    const rttMs = Math.max(1, Math.round(performance.now() - t0));
     if (!data?.ip || data.success === false) throw new Error("查询失败");
-    const cc = String(data.country_code || "").toUpperCase();
-    const asn = data.connection?.asn ? `AS${data.connection.asn}` : "";
-    const isp = data.connection?.isp || data.connection?.org || "";
+    const geo = await lookupGeo(data.ip, geoCache, true).catch(() => null);
+    const cc = geo?.cc || String(data.country_code || "").toUpperCase();
+    const asn = geo?.asn || (data.connection?.asn ? `AS${data.connection.asn}` : "");
+    const fallbackLoc = dedupeLocParts([
+      localizeGeoText(data.country || "", cc) || translateCountryCodeToZh(cc),
+      localizeGeoText(data.region || ""),
+      localizeGeoText(data.city || ""),
+    ]).join(" ");
+    const fallbackIsp = localizeIspToZh(data.connection?.isp || data.connection?.org || "");
+    const geoSummary = geo
+      ? formatTerminalGeo(geo.locationLabel, geo.org, cc)
+      : formatTerminalGeo(fallbackLoc, fallbackIsp, cc);
     return {
       ip: data.ip,
       cc,
-      meta: [dedupeLocParts([data.country || cc, data.region, data.city]).join(" · "), asn, isp]
-        .filter(Boolean)
-        .join(" · "),
+      rttMs,
+      geoSummary,
+      meta: [`来自于：${geoSummary}`, asn].filter(Boolean).join(" · "),
     };
   }
 
   if (key === "identme") {
+    const t0 = performance.now();
     const data = await fetchJsonWithTimeout("https://v4.ident.me/json", 5000);
+    const rttMs = Math.max(1, Math.round(performance.now() - t0));
     if (!data?.ip) throw new Error("空响应");
-    const cc = String(data.cc || "").toUpperCase();
-    const asn = data.asn ? `AS${data.asn}` : "";
+    const geo = await lookupGeo(data.ip, geoCache, true).catch(() => null);
+    const cc = geo?.cc || String(data.cc || "").toUpperCase();
+    const asn = geo?.asn || (data.asn ? `AS${data.asn}` : "");
+    const fallbackLoc = dedupeLocParts([
+      localizeGeoText(data.country || "", cc) || translateCountryCodeToZh(cc),
+      localizeGeoText(data.city || ""),
+    ]).join(" ");
+    const fallbackIsp = localizeIspToZh(data.aso || "");
+    const geoSummary = geo
+      ? formatTerminalGeo(geo.locationLabel, geo.org, cc)
+      : formatTerminalGeo(fallbackLoc, fallbackIsp, cc);
     return {
       ip: data.ip,
       cc,
-      meta: [dedupeLocParts([data.country || cc, data.city]).join(" · "), asn, data.aso]
-        .filter(Boolean)
-        .join(" · "),
+      rttMs,
+      geoSummary,
+      meta: [`来自于：${geoSummary}`, asn].filter(Boolean).join(" · "),
     };
   }
 
@@ -943,7 +1433,7 @@ function renderMultiSourceList() {
   const listEl = document.getElementById("multi-source-list");
   if (!listEl) return;
 
-  const successIps = [];
+  const overseasSuccessIps = [];
   let loadingCount = 0;
 
   const rowsHtml = MULTI_IP_SOURCES.map((src) => {
@@ -955,7 +1445,7 @@ function renderMultiSourceList() {
           <div class="multi-source-main">
             <div class="multi-source-top">
               <span class="multi-source-name">${escapeHtml(src.name)}</span>
-              <span class="badge badge-neutral">查询中</span>
+              <span class="badge badge-neutral">测速中</span>
             </div>
             <div class="multi-source-ip mono muted-text">正在探测...</div>
           </div>
@@ -979,18 +1469,26 @@ function renderMultiSourceList() {
       `;
     }
 
-    successIps.push(entry.ip);
+    if (!src.isDomestic) {
+      overseasSuccessIps.push(entry.ip);
+    }
     const isCn = entry.cc === "CN";
     const ipPrivacy = isCn ? "ip cn" : "ip";
     const metaPrivacy = isCn ? ' data-privacy="cn"' : "";
-    const badgeLevel = isCn ? "warn" : "ok";
+    const badgeLevel = src.isDomestic ? "info" : isCn ? "warn" : "ok";
+    const ccLabel = entry.cc ? translateCountryCodeToZh(entry.cc) : "在线";
+    const rttBadge =
+      typeof entry.rttMs === "number" && entry.rttMs > 0
+        ? `<span class="badge badge-neutral mono">${entry.rttMs} ms</span>`
+        : "";
 
     return `
       <div class="multi-source-row">
         <div class="multi-source-main">
           <div class="multi-source-top">
             <span class="multi-source-name">${escapeHtml(src.name)}</span>
-            <span class="badge badge-${badgeLevel}">${escapeHtml(entry.cc || "在线")}</span>
+            <span class="badge badge-${badgeLevel}">${escapeHtml(ccLabel)}</span>
+            ${rttBadge}
           </div>
           <code class="multi-source-ip mono" data-privacy="${ipPrivacy}">${escapeHtml(entry.ip)}</code>
           <span class="multi-source-meta"${metaPrivacy}>${escapeHtml(entry.meta || "--")}</span>
@@ -1009,17 +1507,20 @@ function renderMultiSourceList() {
   });
 
   if (loadingCount > 0) {
-    setBadge("multi-source-badge", "探测中", "neutral");
-  } else if (successIps.length === 0) {
-    setBadge("multi-source-badge", "检测失败", "bad");
+    setBadge("multi-source-badge", "测速中", "neutral");
+  } else if (overseasSuccessIps.length === 0) {
+    const hasIpip = multiSourceState.get("ipip")?.status === "ok";
+    setBadge("multi-source-badge", hasIpip ? "仅国内可达" : "检测失败", hasIpip ? "warn" : "bad");
   } else {
-    const distinct = new Set(successIps);
+    const distinct = new Set(overseasSuccessIps);
     if (distinct.size === 1) {
-      setBadge("multi-source-badge", "出口一致", "ok");
+      setBadge("multi-source-badge", "海外源一致", "ok");
     } else {
-      setBadge("multi-source-badge", `多出口分流 (${distinct.size} 个 IP)`, "warn");
+      setBadge("multi-source-badge", `海外多出口分流 (${distinct.size} 个 IP)`, "warn");
     }
   }
+
+  renderIpGeoTerminalSummary();
 }
 
 export async function refreshSingleIpSource(key, geoCache = new Map()) {
@@ -1058,7 +1559,7 @@ export async function runMultiSourceIpChecks(geoCache = new Map()) {
   );
 }
 
-export async function runDnsLeakCheck() {
+export async function runDnsLeakCheck(geoCache = new Map()) {
   const currentRun = ++dnsLeakRunId;
   const listEl = document.getElementById("dns-leak-list");
   const summaryEl = document.getElementById("dns-leak-summary");
@@ -1067,6 +1568,7 @@ export async function runDnsLeakCheck() {
   setBadge("dns-leak-badge", "探测中", "neutral");
   summaryEl.textContent = "正在通过随机子域名触发 DNS 解析探测...";
   listEl.innerHTML = "";
+  latestDnsResolvers = [];
 
   const resolverMap = new Map();
 
@@ -1074,7 +1576,7 @@ export async function runDnsLeakCheck() {
     const cleanIp = String(ip || "").trim();
     if (!cleanIp || !isValidIpLiteral(cleanIp)) return;
     const inferredCc =
-      String(cc || "").toUpperCase() || (/china/i.test(`${geo} ${isp}`) ? "CN" : "");
+      String(cc || "").toUpperCase() || (/中国|china/i.test(`${geo} ${isp}`) ? "CN" : "");
     const existing = resolverMap.get(cleanIp);
     const mergedGeo = existing?.geo || String(geo || "").trim();
     const mergedIsp = existing?.isp || String(isp || "").trim();
@@ -1115,21 +1617,46 @@ export async function runDnsLeakCheck() {
   await Promise.all([surfsharkTask, ednsTask(1), ednsTask(2)]);
   if (currentRun !== dnsLeakRunId) return;
 
-  const resolvers = Array.from(resolverMap.values());
-  if (resolvers.length === 0) {
+  const rawResolvers = Array.from(resolverMap.values());
+  if (rawResolvers.length === 0) {
     setBadge("dns-leak-badge", "接口超时", "neutral");
     summaryEl.textContent = "DNS 泄露探测接口暂时不可达，请稍后点击「重新检测」。";
     listEl.innerHTML = `<div class="muted-text" style="margin:0">未能获取到 DNS 解析出口节点。</div>`;
+    renderIpGeoTerminalSummary();
     return;
   }
 
+  // Enrich every DNS resolver IP in Chinese via /api/ip-geo (fallback localized)
+  const resolvers = await Promise.all(
+    rawResolvers.map(async (r) => {
+      const geo = await lookupGeo(r.ip, geoCache, true).catch(() => null);
+      if (geo) {
+        return {
+          ip: r.ip,
+          cc: geo.cc || r.cc,
+          geo: geo.locationLabel || localizeGeoText(r.geo, geo.cc || r.cc),
+          isp: geo.org || localizeIspToZh(r.isp),
+        };
+      }
+      return {
+        ip: r.ip,
+        cc: r.cc,
+        geo: localizeGeoText(r.geo, r.cc),
+        isp: localizeIspToZh(r.isp),
+      };
+    })
+  );
+
+  if (currentRun !== dnsLeakRunId) return;
+  latestDnsResolvers = resolvers;
+
   const exitCc = latestExitState.v4?.cc || latestExitState.v6?.cc || "";
-  const hasCnResolver = resolvers.some((r) => r.cc === "CN" || /china/i.test(`${r.geo} ${r.isp}`));
+  const hasCnResolver = resolvers.some((r) => r.cc === "CN" || /中国|china/i.test(`${r.geo} ${r.isp}`));
   const isOverseasExit = Boolean(exitCc && !RESTRICTED_COUNTRIES.has(exitCc));
 
   if (isOverseasExit && hasCnResolver) {
     setBadge("dns-leak-badge", "疑似 DNS 泄露", "warn");
-    summaryEl.textContent = `当前主力出口在 ${exitCc}，但检测到中国大陆 DNS 解析节点，代理可能未完全接管 DNS 查询。`;
+    summaryEl.textContent = `当前主力出口在 ${translateCountryCodeToZh(exitCc)} (${exitCc})，但检测到中国大陆 DNS 解析节点，代理可能未完全接管 DNS 查询。`;
   } else if (isOverseasExit) {
     setBadge("dns-leak-badge", "未发现泄露", "ok");
     summaryEl.textContent = `共探测到 ${resolvers.length} 个 DNS 解析出口，均位于海外或公共 DNS 服务。`;
@@ -1140,7 +1667,7 @@ export async function runDnsLeakCheck() {
 
   listEl.innerHTML = resolvers
     .map((r) => {
-      const isCn = r.cc === "CN" || /china/i.test(`${r.geo} ${r.isp}`);
+      const isCn = r.cc === "CN" || /中国|china/i.test(`${r.geo} ${r.isp}`);
       const isPub = isPublicDnsResolver(`${r.isp} ${r.geo}`);
       const tagText = isPub ? "公共 DNS" : isCn ? "境内 DNS" : "海外 DNS";
       const tagLevel = isCn && isOverseasExit ? "warn" : isPub ? "info" : "neutral";
@@ -1156,6 +1683,8 @@ export async function runDnsLeakCheck() {
       `;
     })
     .join("");
+
+  renderIpGeoTerminalSummary();
 }
 
 export async function runIpDiagnostics() {
@@ -1174,11 +1703,16 @@ export async function runIpDiagnostics() {
   setBadge("cn-status-badge", "探测中", "neutral");
   setBadge("env-status-badge", "检测中", "neutral");
   setBadge("score-badge", "计算中", "neutral");
+  setBadge("ip-summary-badge", "采集中", "neutral");
   setText("v4-ip", "正在检测...");
   setText("v6-ip", "正在检测...");
   setText("cn-v4-ip", "正在探测...");
   setText("cn-v6-ip", "正在探测...");
   setText("score-summary", "正在汇总双栈出口、IP 类型与浏览器一致性...");
+  latestCnState = { v4: null, v6: null };
+  latestWebRtcPublic = [];
+  latestDnsResolvers = [];
+  renderIpGeoTerminalSummary();
   const webrtcEl = document.getElementById("env-webrtc-list");
   if (webrtcEl) webrtcEl.innerHTML = `<div class="muted-text" style="margin:0">正在收集 ICE 候选地址...</div>`;
 
@@ -1199,8 +1733,10 @@ export async function runIpDiagnostics() {
   if (currentRunId !== ipRunId) return;
 
   latestExitState = { v4, v6 };
+  latestCnState = { v4: cnV4, v6: cnV6 };
   updateDeepLinks();
-  runDnsLeakCheck();
+  renderIpGeoTerminalSummary();
+  runDnsLeakCheck(geoCache);
 
   // Render IPv4
   if (v4) {
@@ -1310,6 +1846,9 @@ export async function runIpDiagnostics() {
   const knownExitIps = new Set([v4?.ip, v6?.ip, cnV4?.ip, cnV6?.ip].filter(Boolean));
   const webrtcRes = await renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId);
   if (currentRunId !== ipRunId) return;
+
+  latestWebRtcPublic = Array.isArray(webrtcRes?.publicPairs) ? webrtcRes.publicPairs : [];
+  renderIpGeoTerminalSummary();
 
   const webrtcLeak = Boolean(webrtcRes?.leak);
   const envIssues = (ipTz && !tzMatch ? 1 : 0) + (webrtcLeak ? 1 : 0);

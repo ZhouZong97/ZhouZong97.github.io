@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261224b" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261224c" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -263,14 +263,14 @@
         <div class="extra-diag-grid">
           <article class="card" id="card-multi-source">
             <div class="card-head">
-              <span class="card-label">多源出口 IP 并排对照</span>
+              <span class="card-label">多源出口 IP 归属地与测速（全中文）</span>
               <div class="card-head-tools">
                 <span id="multi-source-badge" class="badge badge-neutral">待检测</span>
                 <button id="refresh-multi-source-btn" class="copy-mini-btn" type="button">刷新全部</button>
               </div>
             </div>
             <div id="multi-source-list" class="multi-source-list">
-              <div class="muted-text" style="margin:0">待手动点击检测后并发查询多源出口 IP</div>
+              <div class="muted-text" style="margin:0">待手动点击检测后并发查询多源出口 IP 与归属地测速</div>
             </div>
           </article>
 
@@ -286,6 +286,18 @@
             <div id="dns-leak-list" class="dns-leak-list"></div>
           </article>
         </div>
+
+        <!-- Full Chinese IP Geolocation & Latency Terminal Summary -->
+        <article class="card ip-summary-card" id="card-ip-geo-summary">
+          <div class="card-head">
+            <span class="card-label">全量 IP 归属地与测速终端视图（中文）</span>
+            <div class="card-head-tools">
+              <span id="ip-summary-badge" class="badge badge-neutral">待检测</span>
+              <button id="copy-ip-summary-btn" class="copy-mini-btn" type="button">复制汇总</button>
+            </div>
+          </div>
+          <div id="ip-geo-terminal" class="ip-geo-terminal mono">待手动点击「开始检测所有 IP 信息」后生成全中文 IP 归属地与测速汇总...</div>
+        </article>
 
         <!-- Third-Party Deep Check Quick Links -->
         <article class="card deep-links-card" id="card-deep-links">
@@ -332,7 +344,7 @@
         <div>
           <span class="section-eyebrow">02 // REAL-TIME SERVICE TELEMETRY</span>
           <h1>各大 AI 平台状态与本机连通延迟</h1>
-          <p class="page-desc">按 OpenAI → Gemini → Claude → Grok → GitHub → Cloudflare → Qwen → DeepSeek → Kimi 展示服务状态时间轴与 3 次平均 RTT 延迟。</p>
+          <p class="page-desc">按 OpenAI → Claude → Gemini → Grok → Muse → GitHub → Cloudflare → Qwen → DeepSeek → Kimi 展示服务状态时间轴与 3 次平均 RTT 延迟。</p>
         </div>
         <div class="section-tools">
           <span id="status-source-label" class="muted-tag">数据源：官方状态 + 3次采样均速</span>
@@ -479,6 +491,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261224b"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261224c"></script>
 </body>
 </html>

@@ -1,18 +1,19 @@
 import { initThemeController } from "./theme.js";
 import {
+  getIpGeoSummaryPlainText,
   initDeepLinkControls,
   initPrivacyControls,
   runDnsLeakCheck,
   runIpDiagnostics,
   runMultiSourceIpChecks,
-} from "./ip-check.js?v=20261224b";
+} from "./ip-check.js?v=20261224c";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261224b";
+} from "./ai-status.js?v=20261224c";
 import { initAiNavigation } from "./nav.js";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224b";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224c";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
@@ -176,6 +177,18 @@ function bootstrap() {
 
   const refreshDnsLeakBtn = document.getElementById("refresh-dns-leak-btn");
   if (refreshDnsLeakBtn) refreshDnsLeakBtn.addEventListener("click", () => runDnsLeakCheck());
+
+  const copySummaryBtn = document.getElementById("copy-ip-summary-btn");
+  if (copySummaryBtn) {
+    copySummaryBtn.addEventListener("click", () => {
+      const text = getIpGeoSummaryPlainText();
+      if (!text) {
+        showToast("暂无可复制的 IP 归属地汇总");
+        return;
+      }
+      copyText(text);
+    });
+  }
 
   const refreshStatusBtn = document.getElementById("refresh-status-btn");
   if (refreshStatusBtn) refreshStatusBtn.addEventListener("click", () => runAiStatusChecks());

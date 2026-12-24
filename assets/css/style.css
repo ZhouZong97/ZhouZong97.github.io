@@ -742,7 +742,58 @@ body.mask-cn-info [data-privacy~="cn"] {
   color: var(--text);
 }
 
-/* Third-Party Deep Check Links */
+/* Third-Party Deep Check Links & Chinese IP Geo Terminal Summary */
+.ip-summary-card {
+  margin-top: 16px;
+}
+
+.ip-geo-terminal {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  background: var(--code-bg);
+  color: #cbd5e1;
+  font-size: 0.84rem;
+  line-height: 1.75;
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ip-term-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.ip-term-tag {
+  color: #38bdf8;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ip-term-ip {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.ip-term-geo {
+  color: #e2e8f0;
+}
+
+.ip-term-rtt {
+  color: #34d399;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .deep-links-card {
   margin-top: 16px;
 }

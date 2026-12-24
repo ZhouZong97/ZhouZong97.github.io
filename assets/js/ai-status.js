@@ -1,7 +1,7 @@
-import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261224b";
+import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261224c";
 
 // Exact requested order:
-// OpenAI -> Gemini -> Claude -> Grok -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
+// OpenAI -> Claude -> Gemini -> Grok -> Muse -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
 const OFFICIAL_PROVIDERS = [
   {
     key: "openai",
@@ -12,13 +12,6 @@ const OFFICIAL_PROVIDERS = [
     page: "https://status.openai.com",
   },
   {
-    key: "gemini",
-    name: "Gemini",
-    kind: "gcp",
-    incidentsUrl: "https://status.cloud.google.com/incidents.json",
-    page: "https://status.cloud.google.com/",
-  },
-  {
     key: "claude",
     name: "Claude",
     kind: "statuspage",
@@ -27,12 +20,26 @@ const OFFICIAL_PROVIDERS = [
     page: "https://status.claude.com",
   },
   {
+    key: "gemini",
+    name: "Gemini",
+    kind: "gcp",
+    incidentsUrl: "https://status.cloud.google.com/incidents.json",
+    page: "https://status.cloud.google.com/",
+  },
+  {
     key: "grok",
     name: "Grok",
     kind: "statuspage",
     statusUrl: "https://status.x.ai/api/compat/status.json",
     incidentsUrl: "https://status.x.ai/api/compat/incidents.json",
     page: "https://status.x.ai",
+  },
+  {
+    key: "muse",
+    name: "Muse",
+    kind: "official_link",
+    description: "Meta 暂未开放独立公共 Status JSON，点击前往 muse.ai 查看",
+    page: "https://muse.ai/",
   },
   {
     key: "github",
@@ -90,6 +97,7 @@ const CONNECTIVITY_TARGETS = [
   { key: "gemini", region: "global", name: "Gemini", url: "https://gemini.google.com/favicon.ico", host: "gemini.google.com" },
   { key: "claude", region: "global", name: "Claude", url: "https://claude.ai/favicon.ico", host: "claude.ai" },
   { key: "grok", region: "global", name: "Grok", url: "https://grok.com/favicon.ico", host: "grok.com" },
+  { key: "muse", region: "global", name: "Muse (Meta)", url: "https://muse.ai/favicon.ico", host: "muse.ai" },
   { key: "github", region: "global", name: "GitHub", url: "https://github.com/favicon.ico", host: "github.com" },
   { key: "cloudflare", region: "global", name: "Cloudflare", url: "https://www.cloudflare.com/favicon.ico", host: "cloudflare.com" },
   { key: "google", region: "global", name: "Google", url: "https://www.google.com/favicon.ico", host: "www.google.com" },
@@ -222,6 +230,64 @@ async function fetchGeminiStatus(item) {
   }
 }
 
+function normalizeServiceKey(item) {
+  const key = String(item?.key || "").toLowerCase();
+  const page = String(item?.page || "").toLowerCase();
+  const name = String(item?.name || "").toLowerCase();
+
+  if (key === "perplexity" || page.includes("perplexity") || name.includes("perplexity")) {
+    return "perplexity"; // explicitly excluded
+  }
+  if (key === "openai" || page.includes("status.openai.com") || name.includes("openai")) return "openai";
+  if (key === "claude" || page.includes("status.claude.com") || name.includes("claude")) return "claude";
+  if (key === "gemini" || page.includes("status.cloud.google.com") || name.includes("gemini")) return "gemini";
+  if (key === "grok" || page.includes("status.x.ai") || name.includes("grok")) return "grok";
+  if (key === "muse" || page.includes("muse.ai") || name.includes("muse")) return "muse";
+  if (key === "github" || page.includes("githubstatus.com") || name.includes("github")) return "github";
+  if (key === "cloudflare" || page.includes("cloudflarestatus.com") || name.includes("cloudflare")) return "cloudflare";
+  if (key === "qwen" || page.includes("status.aliyun.com") || name.includes("qwen")) return "qwen";
+  if (key === "deepseek" || page.includes("status.deepseek.com") || name.includes("deepseek")) return "deepseek";
+  if (key === "kimi" || page.includes("status.moonshot.cn") || name.includes("kimi")) return "kimi";
+  return "";
+}
+
+async function normalizeWorkerServices(rawServices) {
+  const byKey = new Map();
+  rawServices.forEach((item) => {
+    const k = normalizeServiceKey(item);
+    if (!k || k === "perplexity") return;
+    const provider = OFFICIAL_PROVIDERS.find((p) => p.key === k);
+    if (!provider) return;
+    byKey.set(k, {
+      ...item,
+      key: k,
+      name: provider.name,
+      page: item.page || provider.page,
+    });
+  });
+
+  return Promise.all(
+    OFFICIAL_PROVIDERS.map((provider) => {
+      if (byKey.has(provider.key)) {
+        return Promise.resolve(byKey.get(provider.key));
+      }
+      if (provider.kind === "gcp") return fetchGeminiStatus(provider);
+      if (provider.kind === "official_link") {
+        return Promise.resolve({
+          key: provider.key,
+          name: provider.name,
+          indicator: "link_only",
+          description: provider.description,
+          page: provider.page,
+          mode: "official_link",
+          incidents: [],
+        });
+      }
+      return fetchStatuspageProvider(provider);
+    })
+  );
+}
+
 async function fetchOfficialStatuses() {
   const sourceLabel = document.getElementById("status-source-label");
 
@@ -229,7 +295,7 @@ async function fetchOfficialStatuses() {
     const data = await fetchJsonWithTimeout(SAME_ORIGIN_API.STATUS, 2500);
     if (Array.isArray(data?.services)) {
       if (sourceLabel) sourceLabel.textContent = "数据源：边缘官方状态聚合 + 3次采样均速";
-      return data.services;
+      return normalizeWorkerServices(data.services);
     }
   } catch {
     // Fallback silently to direct official status APIs
