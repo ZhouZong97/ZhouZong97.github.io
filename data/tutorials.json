@@ -3,17 +3,27 @@
     "id": "site-intro",
     "category": "网站使用与说明",
     "tag": "使用说明",
-    "readTime": "2 分钟",
+    "readTime": "3 分钟",
     "title": "本网站说明：AI Radar 功能架构与隐私原则",
-    "summary": "快速了解本站的双栈 IP 检测、AI 服务状态监控、AI 导航与终端脚本，以及本地纯静态运行方式。",
+    "summary": "快速了解本站的手动触发双栈 IP 检测、本地设备与浏览器面板、AI 服务状态监控、AI 导航与终端工具。",
     "sections": [
       {
         "heading": "本站包含哪些核心模块",
         "bullets": [
-          "IP 双栈检测：同时探测当前浏览器的 IPv4 与 IPv6 出口、国内直连 IPv4/IPv6 分流对照，以及浏览器时区、语言和 WebRTC 多地址地区信息。",
-          "状态监控：按 OpenAI、Gemini、Claude、Grok、GitHub、Cloudflare、Qwen、DeepSeek、Kimi 顺序展示官方服务状态与 24 小时 / 60 分钟时间轴，并对每个站点进行 3 次连续 RTT 采样取均值。",
-          "AI 导航：收录国内外常用 AI 对话、编程、音视频、API 控制台与网络诊断网站，支持关键词搜索与「国内直连 / 需海外网络」筛选。",
-          "终端脚本：提供与 RegionRestrictionCheck 同思路的轻量 Bash 脚本 check.sh，可在服务器或本地终端检测真实地区解锁。"
+          "IP 双栈检测：默认不自动获取或展示任何 IP，需手动点击「开始检测所有 IP 信息」触发；顶部提供「隐藏所有 IP / 隐藏境内信息」截图模糊开关；整齐 6 宫格展示 AI 环境评分、海外主力 IPv4/IPv6、境内直连 IPv4/IPv6、浏览器环境与 WebRTC 多地址探测（已过滤 0.0.0.0 / :: 占位符）及 Cloudflare 边缘风控信息。",
+          "设备与浏览器（仅本地读取）：页面打开即可读取操作系统、浏览器、语言、本地时区、屏幕分辨率、网络类型，以及在线 / 安全上下文 / Cookie / 请勿追踪状态，不发起任何网络或 IP 探测。",
+          "多源测速、DNS 泄露与深度入口：内置 2 个中国源（樱花落、DDNSPod）+ 2 个美国/海外源（Cloudflare、ident.me）各自并发测 IPv4 与 IPv6 归属地及耗时；附带随机子域名 DNS 泄露检测、全中文终端汇总视图（可一键复制），以及 Scamalytics / BGP Toolkit / Whoer / Ping0.cc 四个第三方深度检测入口。",
+          "状态监控：按 OpenAI → Claude → Gemini → Grok → Muse → GitHub → Cloudflare → Qwen → DeepSeek → Kimi 顺序展示官方服务状态与 24 小时 / 60 分钟时间轴；右侧按「中国大陆（境内）/ 海外（境外）」分组对每个目标（含 Muse）连续采样 3 次计算平均 RTT，两侧均支持实时搜索过滤。",
+          "AI 导航：收录 28 个国内外常用 AI 对话、编程、音视频、API 控制台与网络诊断网站（含 Muse），支持关键词搜索与「国内直连 / 需海外网络」筛选。",
+          "终端脚本：支持一行 curl test.cqcet.vip 返回纯文本中文 IP 与归属地（含跨平台双栈命令），同时提供轻量 Bash 脚本 check.sh 检测真实 AI 地区解锁。"
+        ]
+      },
+      {
+        "heading": "为什么 Muse / DeepSeek / Qwen 没有历史时间轴",
+        "bullets": [
+          "Muse（muse.ai）：Meta 暂未开放独立的公开 Statuspage JSON，Worker 仅探活首页实时可达性。",
+          "DeepSeek（status.deepseek.com）：状态页托管在 Flashduty 上，未开放免鉴权的公共 JSON 历史事件接口，仅提供官网直达链接。",
+          "Qwen（status.aliyun.com）：阿里云状态接口不支持浏览器跨域，且从 Cloudflare 海外边缘节点请求易超时或受限，超过 4.8 秒会自动降级为官网直达。"
         ]
       },
       {
@@ -24,7 +34,7 @@
       },
       {
         "heading": "隐私与数据安全声明",
-        "tip": "本站所有 IP、WebRTC 与延迟检测均在你的本地浏览器直接向公开接口发起，不收集、不存储也不向任何第三方转发个人隐私数据。"
+        "tip": "本站默认不会在打开页面时自动请求或暴露任何 IP 地址；「设备与浏览器」面板完全在本地读取。点击开始检测后，所有 IP、WebRTC、DNS 泄露与延迟探测均由浏览器直接向公开接口或同域 Cloudflare Worker 发起，不存储、不追踪个人隐私数据。"
       }
     ]
   },
@@ -49,9 +59,9 @@
           "先在本站查看 IPv6 卡片：若提示与 IPv4 地区不一致，说明存在双栈分流差异。",
           "方案一（彻底接管）：在代理工具中开启「IPv6 代理/接管」，或选择支持原生 IPv6 出口的节点。",
           "方案二（屏蔽降级）：如果节点不支持 IPv6，可以在系统网络设置或代理分流规则中关闭 IPv6。",
-          "终端快速验证：使用下方命令分别强制走 IPv4 与 IPv6 查看出口地址。"
+          "终端快速验证：使用下方命令分别强制走 IPv4 / IPv6，或一次性查看双栈出口与中文归属地。"
         ],
-        "code": "# 分别测试当前终端的 IPv4 与 IPv6 出口\ncurl -4 -s https://v4.ident.me/json\ncurl -6 -s https://v6.ident.me/json"
+        "code": "# 单独测试 IPv4 或 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台一行同时查看 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4）\ncurl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip"
       },
       {
         "heading": "最佳状态提示",
@@ -78,7 +88,7 @@
       {
         "heading": "如何判断自己的节点质量",
         "paragraphs": [
-          "在 IP 诊断卡片中，重点关注「网络类型」与「ASN / 运营商」。如果显示 hosting，说明当前出口是数据中心机房 IP；如果经常遇到连续人机验证，可优先考虑更稳定的独享节点。"
+          "在 IP 诊断卡片中，重点关注「网络类型」与「ASN / 运营商」。如果显示 hosting，说明当前出口是数据中心机房 IP；同时可以直接使用页面底部的第三方深度检测快捷入口（Scamalytics、BGP Toolkit、Whoer、Ping0.cc，支持切换 IPv4 / IPv6）查看欺诈风险分、ASN 路由前缀与原生/广播纯净度。"
         ],
         "tip": "比起频繁切换几十个国家节点，长期固定使用 1–2 个稳定的原生地区节点，账号安全性通常更高。"
       }
@@ -89,47 +99,55 @@
     "category": "网站使用与说明",
     "tag": "防风控",
     "readTime": "3 分钟",
-    "title": "浏览器环境一致性自查：时区、语言与 WebRTC 多地址排查",
-    "summary": "就算出口 IP 很干净，如果浏览器时区仍停留在 Asia/Shanghai 或 WebRTC 暴露了额外公网地址，仍可能被判定为异常环境。",
+    "title": "浏览器环境一致性自查：设备信息、时区、语言、DNS 泄露与 WebRTC",
+    "summary": "就算出口 IP 很干净，如果时区停留在 Asia/Shanghai、DNS 走了国内解析或 WebRTC 暴露额外公网地址，仍可能被判定为异常环境。",
     "sections": [
       {
-        "heading": "三项必须核对的浏览器指标",
+        "heading": "需要重点核对的环境指标",
         "bullets": [
+          "设备与浏览器（仅本地读取）：核对当前操作系统、浏览器、首选语言、本地时区、屏幕与网络状态，以及安全上下文 / Cookie / 请勿追踪标志。",
           "系统/浏览器时区（TimeZone）：当出口在海外而浏览器上报 Asia/Shanghai 时，容易被风控模型识别为代理特征。",
-          "首选语言（Accept-Language）：如果高风控站点频繁拦截，可将浏览器首选语言顺序调整为 en-US 在前或使用独立浏览器 Profile。",
-          "WebRTC 多地址暴露：浏览器通过 STUN 协议建立实时通信探测时，可能同时返回本机 IPv4、IPv6 或局域网地址。"
+          "DNS 泄露检测：使用随机子域名并发探测 DNS 解析出口；若主力出口在海外但解析节点落在国内，说明代理未完全接管 DNS。",
+          "WebRTC 多地址暴露：浏览器通过 STUN 探测可能返回真实 IPv4 / IPv6 或内网地址。本站已自动过滤浏览器隐私脱敏生成的 0.0.0.0 与 :: 未指定占位符，避免误报 WebRTC 泄露。"
         ]
       },
       {
         "heading": "推荐应对策略",
         "paragraphs": [
-          "在本站「浏览器环境与 WebRTC 一致性」卡片中可以直接看到所有被 WebRTC 探测到的地址及其归属地。若发现与代理出口不一致的公网地址，可在浏览器扩展或隐私设置中限制 WebRTC 仅使用代理路由。"
+          "在本站「浏览器环境与 WebRTC 多地址探测」和「DNS 泄露检测」卡片中可以直观查看所有真实地址及其中文归属地。若发现与代理出口不一致的公网地址或国内 DNS，可在代理或浏览器隐私设置中限制 WebRTC 仅走代理并开启远程 DNS。"
         ],
-        "code": "# 建议：为常用 AI 账号创建独立浏览器 Profile，并保持时区与语言设置统一"
+        "code": "# 建议：为常用 AI 账号创建独立浏览器 Profile，并保持时区、语言与 DNS 出口一致"
       }
     ]
   },
   {
     "id": "cli-check-script",
     "category": "网站使用与说明",
-    "tag": "终端脚本",
-    "readTime": "2 分钟",
-    "title": "终端一键脚本 check.sh 使用指南：精准测 AI 地区解锁",
-    "summary": "浏览器受跨域限制无法替目标站做真实页面探测，配合仓库自带的 check.sh 可在终端完成 IPv4/IPv6 与 AI 解锁检测。",
+    "tag": "终端工具",
+    "readTime": "3 分钟",
+    "title": "终端一行查 IP（test.cqcet.vip）与地区解锁脚本 check.sh 使用指南",
+    "summary": "同时覆盖免脚本的 curl test.cqcet.vip 中文 IP/归属地查询，以及补充浏览器跨域限制的 check.sh AI 地区解锁检测。",
     "sections": [
       {
-        "heading": "为什么需要搭配终端脚本",
+        "heading": "一行 curl 直接查当前 IP 与中文归属地",
         "paragraphs": [
-          "纯网页前端只能探测与外部网站的连通性和平均 RTT 延迟，受浏览器安全沙箱限制，无法直接读取 ChatGPT / Claude / Gemini 接口的地域解锁响应头。终端脚本可以补充这一步真实探测。"
+          "如果你只需要类似 curl myip.ipip.net 的快速输出，无需安装任何脚本，直接在终端运行 curl test.cqcet.vip 即可返回纯文本中文 IP 与归属地。由于 TCP/IP 单连接只能携带一个源 IP，如需同时查看 IPv4 与 IPv6，可以使用 curl 内置的 -: 参数一次发起两次请求（Windows PowerShell 请将开头的 curl 改为 curl.exe）。"
+        ],
+        "code": "# 默认自动返回当前连接的 IP 与中文归属地\ncurl test.cqcet.vip\n\n# 仅检测 IPv4 / 仅检测 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台同时查看 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4）\ncurl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip"
+      },
+      {
+        "heading": "为什么还需要搭配 check.sh 解锁脚本",
+        "paragraphs": [
+          "纯网页前端只能探测与外部网站的连通性和平均 RTT 延迟，受浏览器安全沙箱限制，无法直接读取 ChatGPT / Claude / Gemini 接口的地域解锁响应头。仓库自带的 check.sh 可以补充这一步真实探测。"
         ]
       },
       {
-        "heading": "常用命令参数",
+        "heading": "check.sh 常用命令参数",
         "code": "# 一键运行综合检测（自动检测 IPv4 + IPv6 + AI 平台解锁）\nbash <(curl -Ls https://zhouzong97.github.io/check.sh)\n\n# 仅检测 IPv4 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 4\n\n# 仅检测 IPv6 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 6\n\n# 查看帮助\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -h"
       },
       {
         "heading": "在开启代理的终端中测试",
-        "tip": "如果你的代理软件只接管了浏览器而未接管终端，记得先在终端设置 HTTP_PROXY / HTTPS_PROXY 环境变量或开启 TUN 虚拟网卡模式后再运行脚本。"
+        "tip": "如果你的代理软件只接管了浏览器而未接管终端，记得先在终端设置 HTTP_PROXY / HTTPS_PROXY 环境变量，或在旁路由/代理分流规则中按需放行 test.cqcet.vip 直连或走代理。"
       }
     ]
   },
@@ -138,23 +156,27 @@
     "category": "网站使用与说明",
     "tag": "进阶部署",
     "readTime": "4 分钟",
-    "title": "零密钥泄漏接入 Cloudflare Worker：同域路由无感升级",
-    "summary": "通过 Cloudflare 控制台「从 Hello World! 开始」+ 路由绑定，在不暴露任何地址或 API Key 的情况下扩展边缘诊断能力。",
+    "title": "零密钥泄漏接入 Cloudflare Worker：同域 /api/* 与 test.cqcet.vip",
+    "summary": "通过 Cloudflare Worker 扩展边缘诊断、中文 IP 归属地代理、/api/myip 及裸域名 curl test.cqcet.vip，同时兼顾 HTTPS 与限流安全。",
     "sections": [
       {
-        "heading": "为什么采用同域路由（/api/*）方案",
+        "heading": "Worker 提供的 4 个接口能力",
         "bullets": [
-          "前端代码里只静默请求相对路径 /api/ip 和 /api/status，不写死外部 Worker 地址，也无需访客填写任何配置。",
-          "第三方风控密钥（PROXYCHECK_KEY、ABUSEIPDB_KEY、IPINFO_TOKEN）属于可选项，不填不影响任何基础功能；如需填写也全部存放在 Cloudflare Worker 的加密机密（Secrets）中，不会出现在前端源码或 GitHub 仓库。",
-          "未绑定路由时，网站自动保持纯静态模式运行。"
+          "/api/ip：返回当前请求的 Cloudflare 边缘节点（Colo）、观测 IP、ASN、TLS/HTTP 协议版本，以及可选的 ProxyCheck / AbuseIPDB / IPinfo 风险字段（默认不缓存）。",
+          "/api/ip-geo：在 HTTPS 页面下服务端代理并缓存 ip-api.com 中文归属地查询（600 秒），避免浏览器 Mixed Content 拦截。",
+          "/api/myip：返回与 myip.ipip.net 同风格的纯文本中文 IP 与归属地；绑定 test.cqcet.vip/* 后直接访问 curl test.cqcet.vip 即可获得相同输出（/json 返回 JSON）。",
+          "/api/status：按 OpenAI → Claude → Gemini → Grok → Muse → GitHub → Cloudflare → Qwen → DeepSeek → Kimi 顺序聚合官方状态并边缘缓存 60 秒。"
         ]
       },
       {
-        "heading": "控制台 3 步配置",
+        "heading": "控制台配置步骤",
         "bullets": [
-          "在 Cloudflare Workers 和 Pages 页面点击「创建应用程序」->「从 Hello World! 开始」，部署后点击编辑代码，粘贴仓库 cloudflare-worker/worker.js 内容并部署。",
-          "进入「设置 -> 域和路由」，添加路由 www.cqcet.vip/api/* 指向该 Worker（需域名 DNS 托管在 Cloudflare 且开启橙色云代理）。",
-          "（可选）如果注册了 ProxyCheck / AbuseIPDB / IPinfo 账号，可在「设置 -> 变量和机密」里以机密（Secret）形式填入对应 Key；不填也完全正常。"
+          "在 Cloudflare Workers 和 Pages 部署 api Worker，粘贴仓库 cloudflare-worker/worker.js 内容并点击 Deploy。",
+          "在域名 cqcet.vip 的 Workers Routes 中添加两条路由：www.cqcet.vip/api/* 与 test.cqcet.vip/* 均指向 api。",
+          "在 DNS 中添加占位记录 AAAA test -> 100::（开启橙云代理），无需源站即可同时响应 IPv4 与 IPv6 的 curl 请求。",
+          "放行 test.cqcet.vip 明文 HTTP（避免 curl 不加 -L 只看到 301）：先在 Redirect Rules 新建自定义表达式 (not ssl) and (http.host ne \"test.cqcet.vip\") 动态 301 到 concat(\"https://\", http.host, http.request.uri.path) 并保留查询字符串，再关闭全局 Always Use HTTPS。",
+          "（推荐）在 Security -> WAF -> Rate limiting rules 使用 Free 计划赠送的 1 条限流规则，对 (http.host eq \"test.cqcet.vip\") or starts_with(http.request.uri.path, \"/api/\") 限制单 IP 每 10 秒不超过 20 次请求。",
+          "（可选）如需第三方风险评分，可在 Worker 设置 -> 变量和机密中以 Secret 形式填入 PROXYCHECK_KEY、ABUSEIPDB_KEY 或 IPINFO_TOKEN，切勿写入前端源码。"
         ]
       }
     ]
