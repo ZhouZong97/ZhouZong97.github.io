@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261224d";
+import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261224e";
 
 // Exact requested order:
 // OpenAI -> Claude -> Gemini -> Grok -> Muse -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi

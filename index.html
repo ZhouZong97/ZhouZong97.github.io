@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261224d" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261224e" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -158,58 +158,55 @@
             <div id="score-breakdown" class="score-breakdown"></div>
           </article>
 
-          <article class="card ip-card" id="card-ipv4">
+          <article class="card dual-stack-card" id="card-dual-stack">
             <div class="card-head">
-              <div class="card-title-row">
-                <span class="proto-tag proto-v4">IPv4</span>
-                <span class="card-label">主力出口节点</span>
-              </div>
-              <span id="v4-status-badge" class="badge badge-neutral">待检测</span>
-            </div>
-            <div class="ip-main-row">
-              <code id="v4-ip" class="ip-address mono" data-privacy="ip">待手动检测</code>
-              <button class="copy-mini-btn" data-copy-target="v4-ip" type="button" title="复制 IPv4">复制</button>
-            </div>
-            <dl class="kv-list">
-              <div><dt>国家 / 地区</dt><dd id="v4-location">--</dd></div>
-              <div><dt>ASN / 运营商</dt><dd id="v4-asn" class="mono">--</dd></div>
-              <div><dt>网络类型</dt><dd id="v4-type">--</dd></div>
-              <div><dt>出口时区</dt><dd id="v4-tz" class="mono">--</dd></div>
-            </dl>
-          </article>
-
-          <article class="card ip-card" id="card-ipv6">
-            <div class="card-head">
-              <div class="card-title-row">
-                <span class="proto-tag proto-v6">IPv6</span>
-                <span class="card-label">双栈出口探测</span>
-              </div>
-              <span id="v6-status-badge" class="badge badge-neutral">待检测</span>
-            </div>
-            <div class="ip-main-row">
-              <code id="v6-ip" class="ip-address ip-address-v6 mono" data-privacy="ip">待手动检测</code>
-              <button class="copy-mini-btn" data-copy-target="v6-ip" type="button" title="复制 IPv6">复制</button>
-            </div>
-            <dl class="kv-list">
-              <div><dt>国家 / 地区</dt><dd id="v6-location">--</dd></div>
-              <div><dt>ASN / 运营商</dt><dd id="v6-asn" class="mono">--</dd></div>
-              <div><dt>网络类型</dt><dd id="v6-type">--</dd></div>
-              <div><dt>双栈提示</dt><dd id="v6-leak-note">--</dd></div>
-            </dl>
-          </article>
-        </div>
-
-        <!-- China Direct (IPv4 + IPv6), Browser Env (Multi-IP WebRTC), Optional Same-Origin CF Edge Card -->
-        <div class="sub-diag-grid" id="sub-diag-grid">
-          <article class="card">
-            <div class="card-head">
-              <span class="card-label">国内直连对照（境内 IPv4 / IPv6）</span>
+              <span class="card-label">国内外双栈出口对照（海外主力 · 境内直连）</span>
               <span id="cn-status-badge" class="badge badge-neutral">待检测</span>
             </div>
 
-            <div class="cn-stack-list">
-              <div class="cn-stack-row">
-                <div class="cn-stack-head">
+            <div class="dual-stack-grid">
+              <div class="stack-cell" id="card-ipv4">
+                <div class="stack-cell-head">
+                  <div class="card-title-row">
+                    <span class="proto-tag proto-v4">IPv4</span>
+                    <span class="card-label">海外主力出口</span>
+                  </div>
+                  <span id="v4-status-badge" class="badge badge-neutral">待检测</span>
+                </div>
+                <div class="ip-main-row">
+                  <code id="v4-ip" class="ip-address mono" data-privacy="ip">待手动检测</code>
+                  <button class="copy-mini-btn" data-copy-target="v4-ip" type="button" title="复制 IPv4">复制</button>
+                </div>
+                <dl class="kv-list">
+                  <div><dt>国家 / 地区</dt><dd id="v4-location">--</dd></div>
+                  <div><dt>ASN / 运营商</dt><dd id="v4-asn" class="mono">--</dd></div>
+                  <div><dt>网络类型</dt><dd id="v4-type">--</dd></div>
+                  <div><dt>出口时区</dt><dd id="v4-tz" class="mono">--</dd></div>
+                </dl>
+              </div>
+
+              <div class="stack-cell" id="card-ipv6">
+                <div class="stack-cell-head">
+                  <div class="card-title-row">
+                    <span class="proto-tag proto-v6">IPv6</span>
+                    <span class="card-label">海外双栈出口</span>
+                  </div>
+                  <span id="v6-status-badge" class="badge badge-neutral">待检测</span>
+                </div>
+                <div class="ip-main-row">
+                  <code id="v6-ip" class="ip-address ip-address-v6 mono" data-privacy="ip">待手动检测</code>
+                  <button class="copy-mini-btn" data-copy-target="v6-ip" type="button" title="复制 IPv6">复制</button>
+                </div>
+                <dl class="kv-list">
+                  <div><dt>国家 / 地区</dt><dd id="v6-location">--</dd></div>
+                  <div><dt>ASN / 运营商</dt><dd id="v6-asn" class="mono">--</dd></div>
+                  <div><dt>网络类型</dt><dd id="v6-type">--</dd></div>
+                  <div><dt>双栈提示</dt><dd id="v6-leak-note">--</dd></div>
+                </dl>
+              </div>
+
+              <div class="stack-cell">
+                <div class="stack-cell-head">
                   <span class="proto-tag proto-v4">境内 IPv4</span>
                   <button class="copy-mini-btn" data-copy-target="cn-v4-ip" type="button" title="复制境内 IPv4">复制</button>
                 </div>
@@ -217,8 +214,8 @@
                 <span id="cn-v4-location" class="cn-ip-loc" data-privacy="cn">--</span>
               </div>
 
-              <div class="cn-stack-row">
-                <div class="cn-stack-head">
+              <div class="stack-cell">
+                <div class="stack-cell-head">
                   <span class="proto-tag proto-v6">境内 IPv6</span>
                   <button class="copy-mini-btn" data-copy-target="cn-v6-ip" type="button" title="复制境内 IPv6">复制</button>
                 </div>
@@ -227,19 +224,32 @@
               </div>
             </div>
 
-            <dl class="kv-list" style="margin-top: 12px;">
-              <div><dt>分流状态</dt><dd id="cn-split-note">--</dd></div>
-            </dl>
+            <div class="dual-stack-foot">
+              <span class="muted-tag">分流状态</span>
+              <span id="cn-split-note">--</span>
+            </div>
           </article>
+        </div>
 
+        <!-- Device, Browser Env (Multi-IP WebRTC), Optional Same-Origin CF Edge Card -->
+        <div class="sub-diag-grid" id="sub-diag-grid">
           <article class="card">
             <div class="card-head">
-              <span class="card-label">浏览器环境与 WebRTC 多地址探测</span>
+              <span class="card-label">设备、浏览器环境与 WebRTC 多地址探测</span>
               <span id="env-status-badge" class="badge badge-neutral">待检测</span>
             </div>
+            <div class="env-section-label">设备与浏览器</div>
+            <dl class="kv-list">
+              <div><dt>操作系统</dt><dd id="env-os">--</dd></div>
+              <div><dt>浏览器</dt><dd id="env-browser">--</dd></div>
+              <div><dt>屏幕 / 视口</dt><dd id="env-screen" class="mono">--</dd></div>
+              <div><dt>硬件信息</dt><dd id="env-hardware">--</dd></div>
+              <div><dt>网络与状态</dt><dd id="env-net-caps">--</dd></div>
+            </dl>
+            <div class="env-section-label" style="margin-top: 12px;">时区与语言</div>
             <dl class="kv-list">
               <div><dt>浏览器时区</dt><dd id="env-tz" class="mono">--</dd></div>
-              <div><dt>时区一致性</dt><dd id="env-tz-match">--</dd></div>
+              <div><dt>时区一致性</dt><dd id="env-tz-match">待手动检测</dd></div>
               <div><dt>首选语言</dt><dd id="env-lang" class="mono">--</dd></div>
             </dl>
             <div class="webrtc-block">
@@ -263,7 +273,7 @@
         <div class="extra-diag-grid">
           <article class="card" id="card-multi-source">
             <div class="card-head">
-              <span class="card-label">多源出口 IP 归属地与测速（全中文）</span>
+              <span class="card-label">多源出口 IP 归属地与测速（中美双栈）</span>
               <div class="card-head-tools">
                 <span id="multi-source-badge" class="badge badge-neutral">待检测</span>
                 <button id="refresh-multi-source-btn" class="copy-mini-btn" type="button">刷新全部</button>
@@ -531,6 +541,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261224d"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261224e"></script>
 </body>
 </html>

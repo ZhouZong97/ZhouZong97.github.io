@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224d";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224e";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -261,11 +261,10 @@ const PUBLIC_DNS_KEYWORDS = [
 ];
 
 const MULTI_IP_SOURCES = [
-  { key: "ipip", name: "IPIP.net（国内直连）", shortTag: "境内直连 · IPIP.net", isDomestic: true },
-  { key: "cloudflare", name: "Cloudflare Trace", shortTag: "多源 · Cloudflare", isDomestic: false },
-  { key: "ipinfo", name: "IPinfo", shortTag: "多源 · IPinfo", isDomestic: false },
-  { key: "ipwhois", name: "ipwho.is", shortTag: "多源 · ipwho.is", isDomestic: false },
-  { key: "identme", name: "ident.me (IPv4)", shortTag: "多源 · ident.me", isDomestic: false },
+  { key: "yinghualuo", region: "cn", name: "樱花落（中国）", shortTag: "中国 · 樱花落", isDomestic: true },
+  { key: "ddnspod", region: "cn", name: "DDNSPod（中国）", shortTag: "中国 · DDNSPod", isDomestic: true },
+  { key: "cloudflare", region: "us", name: "Cloudflare（美国）", shortTag: "美国 · Cloudflare", isDomestic: false },
+  { key: "identme", region: "us", name: "ident.me（美国/海外）", shortTag: "美国 · ident.me", isDomestic: false },
 ];
 
 let ipRunId = 0;
@@ -670,8 +669,19 @@ function isValidIpLiteral(token) {
   return token.includes(":") && /^[0-9a-fA-F:]+$/.test(token) && token.length >= 2 && token.length <= 45;
 }
 
+function isUnspecifiedIp(ip) {
+  const clean = String(ip || "").trim().toLowerCase();
+  if (!clean) return true;
+  if (clean === "0.0.0.0" || clean === "::") return true;
+  if (clean.includes(":")) {
+    const groups = clean.split(":");
+    return groups.every((g) => g === "" || /^0+$/.test(g));
+  }
+  return false;
+}
+
 function isPrivateIp(ip) {
-  if (!ip) return true;
+  if (!ip || isUnspecifiedIp(ip)) return true;
   if (ip.includes(":")) {
     const lower = ip.toLowerCase();
     return lower.startsWith("fe80:") || lower.startsWith("fc") || lower.startsWith("fd") || lower === "::1";
@@ -688,6 +698,100 @@ function isPrivateIp(ip) {
     (a === 192 && b === 168) ||
     (a === 100 && b >= 64 && b <= 127)
   );
+}
+
+function detectOsInfo() {
+  const ua = navigator.userAgent || "";
+  const platform = navigator.userAgentData?.platform || navigator.platform || "";
+
+  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return "iPadOS";
+  if (/iPhone|iPod/i.test(ua)) return "iOS";
+  if (/Android/i.test(ua)) {
+    const m = ua.match(/Android\s+([\d.]+)/i);
+    return m ? `Android ${m[1]}` : "Android";
+  }
+  if (/Windows/i.test(ua) || /Win/i.test(platform)) {
+    if (/Windows NT 10\.0/i.test(ua)) return "Windows 10/11";
+    if (/Windows NT 6\.3/i.test(ua)) return "Windows 8.1";
+    if (/Windows NT 6\.1/i.test(ua)) return "Windows 7";
+    return "Windows";
+  }
+  if (/CrOS/i.test(ua)) return "ChromeOS";
+  if (/Mac OS X|macOS/i.test(ua) || /Mac/i.test(platform)) {
+    const m = ua.match(/Mac OS X\s+([\d_]+)/i);
+    const ver = m ? m[1].replace(/_/g, ".") : "";
+    return ver ? `macOS ${ver}` : "macOS";
+  }
+  if (/Linux/i.test(ua) || /Linux/i.test(platform)) return "Linux";
+  return platform || "未知系统";
+}
+
+function detectBrowserInfo() {
+  const brands = navigator.userAgentData?.brands;
+  if (Array.isArray(brands) && brands.length > 0) {
+    const preferred = brands.find(
+      (b) =>
+        b?.brand &&
+        !/not.?a.?brand|chromium/i.test(b.brand)
+    );
+    const fallback = brands.find((b) => b?.brand && /chromium/i.test(b.brand));
+    const chosen = preferred || fallback;
+    if (chosen) {
+      const name = chosen.brand.replace(/^Google\s+/i, "").replace(/^Microsoft\s+/i, "");
+      return chosen.version ? `${name} ${chosen.version}` : name;
+    }
+  }
+
+  const ua = navigator.userAgent || "";
+  const matchers = [
+    [/EdgA?\/([\d.]+)/, "Edge"],
+    [/OPR\/([\d.]+)/, "Opera"],
+    [/Firefox\/([\d.]+)/, "Firefox"],
+    [/Chrome\/([\d.]+)/, "Chrome"],
+    [/Version\/([\d.]+).*Safari\//, "Safari"],
+  ];
+  for (const [re, label] of matchers) {
+    const m = ua.match(re);
+    if (m) return `${label} ${m[1].split(".")[0]}`;
+  }
+  return "未知浏览器";
+}
+
+export function initDeviceBrowserInfo() {
+  const os = detectOsInfo();
+  const browser = detectBrowserInfo();
+  const dpr = window.devicePixelRatio ? Number(window.devicePixelRatio.toFixed(2)) : 1;
+  const screenText = `${window.screen?.width || "?"} × ${window.screen?.height || "?"} @ ${dpr}x（视口 ${window.innerWidth} × ${window.innerHeight}）`;
+  const cores = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} 核` : "未知核心";
+  const mem = navigator.deviceMemory ? `${navigator.deviceMemory} GB 内存` : "内存未知";
+  const touch = navigator.maxTouchPoints > 0 ? "支持触控" : "桌面非触控";
+  const hardwareText = `${cores} · ${mem} · ${touch}`;
+
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const netCaps = [
+    conn?.effectiveType ? `网络 ${String(conn.effectiveType).toUpperCase()}` : "",
+    navigator.cookieEnabled ? "Cookie 已启用" : "Cookie 已禁用",
+    navigator.onLine ? "在线" : "离线",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "未知";
+  const langs =
+    Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages.slice(0, 3).join(", ")
+      : navigator.language || "未知";
+
+  setText("env-os", os);
+  setText("env-browser", browser);
+  setText("env-screen", screenText);
+  setText("env-hardware", hardwareText);
+  setText("env-net-caps", netCaps || "--");
+  setText("env-tz", tz);
+  setText("env-lang", langs);
+  if (!hasRunIpDiagnostics) {
+    setText("env-tz-match", "待手动检测");
+  }
 }
 
 async function probeWebRTC() {
@@ -752,7 +856,7 @@ async function probeWebRTC() {
       }
 
       candidates.forEach((token) => {
-        if (!isValidIpLiteral(token)) return;
+        if (!isValidIpLiteral(token) || isUnspecifiedIp(token)) return;
         if (isPrivateIp(token)) privateIps.add(token);
         else publicIps.add(token);
       });
@@ -1153,39 +1257,7 @@ function buildTerminalEntries() {
     });
   };
 
-  // 1. IPIP.net direct
-  const ipipEntry = multiSourceState.get("ipip");
-  if (ipipEntry?.status === "ok" && ipipEntry.ip) {
-    push(
-      "境内直连 · IPIP.net",
-      ipipEntry.ip,
-      ipipEntry.geoSummary || ipipEntry.meta,
-      ipipEntry.rttMs,
-      ipipEntry.cc === "CN"
-    );
-  }
-
-  // 2. Domestic IPv4 / IPv6
-  if (latestCnState.v4?.ip) {
-    push(
-      "境内 IPv4",
-      latestCnState.v4.ip,
-      latestCnState.v4.geoSummary || latestCnState.v4.location,
-      latestCnState.v4.rttMs,
-      latestCnState.v4.cc === "CN"
-    );
-  }
-  if (latestCnState.v6?.ip) {
-    push(
-      "境内 IPv6",
-      latestCnState.v6.ip,
-      latestCnState.v6.geoSummary || latestCnState.v6.location,
-      latestCnState.v6.rttMs,
-      latestCnState.v6.cc === "CN"
-    );
-  }
-
-  // 3. Overseas primary IPv4 / dual-stack IPv6
+  // 1. Primary overseas dual-stack IPv4 / IPv6
   if (latestExitState.v4?.ip) {
     push(
       "海外主力 · IPv4",
@@ -1197,7 +1269,7 @@ function buildTerminalEntries() {
   }
   if (latestExitState.v6?.ip) {
     push(
-      "双栈 · IPv6",
+      "海外双栈 · IPv6",
       latestExitState.v6.ip,
       formatTerminalGeo(latestExitState.v6.locationLabel, latestExitState.v6.org, latestExitState.v6.cc),
       latestExitState.v6.rttMs,
@@ -1205,16 +1277,46 @@ function buildTerminalEntries() {
     );
   }
 
-  // 4. Overseas multi-source probes
-  MULTI_IP_SOURCES.filter((s) => !s.isDomestic).forEach((src) => {
+  // 2. Domestic direct IPv4 / IPv6
+  if (latestCnState.v4?.ip) {
+    push(
+      "境内直连 · IPv4",
+      latestCnState.v4.ip,
+      latestCnState.v4.geoSummary || latestCnState.v4.location,
+      latestCnState.v4.rttMs,
+      latestCnState.v4.cc === "CN"
+    );
+  }
+  if (latestCnState.v6?.ip) {
+    push(
+      "境内直连 · IPv6",
+      latestCnState.v6.ip,
+      latestCnState.v6.geoSummary || latestCnState.v6.location,
+      latestCnState.v6.rttMs,
+      latestCnState.v6.cc === "CN"
+    );
+  }
+
+  // 3. CN & US dual-stack multi-source probes
+  MULTI_IP_SOURCES.forEach((src) => {
     const entry = multiSourceState.get(src.key);
-    if (entry?.status === "ok" && entry.ip) {
+    if (!entry) return;
+    if (entry.v4?.status === "ok" && entry.v4.ip) {
       push(
-        src.shortTag,
-        entry.ip,
-        entry.geoSummary || entry.meta,
-        entry.rttMs,
-        entry.cc === "CN"
+        `${src.shortTag} (IPv4)`,
+        entry.v4.ip,
+        entry.v4.geoSummary || entry.v4.meta,
+        entry.v4.rttMs,
+        entry.v4.cc === "CN"
+      );
+    }
+    if (entry.v6?.status === "ok" && entry.v6.ip) {
+      push(
+        `${src.shortTag} (IPv6)`,
+        entry.v6.ip,
+        entry.v6.geoSummary || entry.v6.meta,
+        entry.v6.rttMs,
+        entry.v6.cc === "CN"
       );
     }
   });
@@ -1294,80 +1396,64 @@ export function getIpGeoSummaryPlainText() {
     .join("\n");
 }
 
-async function fetchMultiSourceEntry(key, geoCache) {
-  if (key === "ipip") {
-    const t0 = performance.now();
-    const text = await fetchTextWithTimeout("https://myip.ipip.net/", 5000);
-    const rttMs = Math.max(1, Math.round(performance.now() - t0));
-    const ipMatch = text.match(/(?:当前\s*IP[:：]\s*)([0-9a-fA-F:.]+)/i);
-    const ip = ipMatch?.[1]?.trim() || "";
-    if (!ip || !isValidIpLiteral(ip)) throw new Error("无法解析 IPIP.net 响应");
+function assertStackIp(ip, family) {
+  const clean = String(ip || "").trim();
+  if (!clean || !isValidIpLiteral(clean) || isUnspecifiedIp(clean)) {
+    throw new Error(family === 6 ? "无 IPv6 出口" : "无效 IPv4");
+  }
+  const isV6 = clean.includes(":");
+  if (family === 6 && !isV6) throw new Error("返回非 IPv6");
+  if (family === 4 && isV6) throw new Error("返回非 IPv4");
+  return clean;
+}
 
-    const fromMatch = text.match(/来自于[:：]\s*(.+)$/);
-    const rawFrom = fromMatch?.[1]?.trim().replace(/\s{2,}/g, "  ") || "";
-    const isCn = /中国|china/i.test(rawFrom);
-
-    let geoSummary = rawFrom;
-    let cc = isCn ? "CN" : "";
-    if (!geoSummary) {
+async function fetchPlainIpWithFallback(urls, family, geoCache, fallbackCc = "") {
+  let lastErr = null;
+  for (const url of urls) {
+    try {
+      const t0 = performance.now();
+      const text = await fetchTextWithTimeout(url, 4800);
+      const rttMs = Math.max(1, Math.round(performance.now() - t0));
+      const ip = assertStackIp(text.split(/\s+/)[0], family);
       const geo = await lookupGeo(ip, geoCache, true).catch(() => null);
-      if (geo) {
-        cc = geo.cc || cc;
-        geoSummary = formatTerminalGeo(geo.locationLabel, geo.org, cc);
-      } else {
-        geoSummary = "未知归属";
-      }
+      const cc = geo?.cc || fallbackCc;
+      const geoSummary = geo
+        ? formatTerminalGeo(geo.locationLabel, geo.org, cc)
+        : formatTerminalGeo(translateCountryCodeToZh(cc), "", cc);
+      return {
+        status: "ok",
+        ip,
+        cc,
+        rttMs,
+        geoSummary,
+        meta: [`来自于：${geoSummary}`, geo?.asn].filter(Boolean).join(" · "),
+      };
+    } catch (err) {
+      lastErr = err;
     }
-
-    return {
-      ip,
-      cc,
-      rttMs,
-      geoSummary,
-      meta: `来自于：${geoSummary}`,
-    };
   }
+  throw lastErr || new Error(family === 6 ? "无 IPv6 / 超时" : "探测超时");
+}
 
-  if (key === "cloudflare") {
+async function fetchSingleStackSource(key, family, geoCache) {
+  if (key === "yinghualuo") {
+    const url = family === 4 ? "https://v4.yinghualuo.cn/bejson" : "https://v6.yinghualuo.cn/bejson";
     const t0 = performance.now();
-    const text = await fetchTextWithTimeout("https://1.1.1.1/cdn-cgi/trace", 5000);
+    const data = await fetchJsonWithTimeout(url, 5000);
     const rttMs = Math.max(1, Math.round(performance.now() - t0));
-    const ip = (text.match(/^ip=(.+)$/m) || [])[1]?.trim() || "";
-    const loc = (text.match(/^loc=(.+)$/m) || [])[1]?.trim().toUpperCase() || "";
-    const colo = (text.match(/^colo=(.+)$/m) || [])[1]?.trim() || "";
-    if (!ip) throw new Error("无法解析 Trace");
+    const ip = assertStackIp(data?.ip, family);
     const geo = await lookupGeo(ip, geoCache, true).catch(() => null);
-    const cc = geo?.cc || loc;
+    const cc = geo?.cc || "CN";
+    const fallbackLoc = String(data?.area || data?.location || "中国")
+      .replace(/\t+/g, " ")
+      .trim();
+    const fallbackIsp = localizeIspToZh(data?.isp || "");
     const geoSummary = geo
       ? formatTerminalGeo(geo.locationLabel, geo.org, cc)
-      : formatTerminalGeo(translateCountryCodeToZh(loc), "", cc);
+      : formatTerminalGeo(fallbackLoc, fallbackIsp, cc);
     return {
+      status: "ok",
       ip,
-      cc,
-      rttMs,
-      geoSummary,
-      meta: [`来自于：${geoSummary}`, colo ? `节点 ${colo}` : "", geo?.asn].filter(Boolean).join(" · "),
-    };
-  }
-
-  if (key === "ipinfo") {
-    const t0 = performance.now();
-    const data = await fetchJsonWithTimeout("https://ipinfo.io/json", 5000);
-    const rttMs = Math.max(1, Math.round(performance.now() - t0));
-    if (!data?.ip) throw new Error("空响应");
-    const geo = await lookupGeo(data.ip, geoCache, true).catch(() => null);
-    const cc = geo?.cc || String(data.country || "").toUpperCase();
-    const fallbackLoc = dedupeLocParts([
-      translateCountryCodeToZh(cc),
-      localizeGeoText(data.region || ""),
-      localizeGeoText(data.city || ""),
-    ]).join(" ");
-    const fallbackOrg = localizeIspToZh(String(data.org || "").replace(/^AS\d+\s*/i, ""));
-    const geoSummary = geo
-      ? formatTerminalGeo(geo.locationLabel, geo.org, cc)
-      : formatTerminalGeo(fallbackLoc, fallbackOrg, cc);
-    return {
-      ip: data.ip,
       cc,
       rttMs,
       geoSummary,
@@ -1375,50 +1461,40 @@ async function fetchMultiSourceEntry(key, geoCache) {
     };
   }
 
-  if (key === "ipwhois") {
-    const t0 = performance.now();
-    const data = await fetchJsonWithTimeout("https://ipwho.is/", 5000);
-    const rttMs = Math.max(1, Math.round(performance.now() - t0));
-    if (!data?.ip || data.success === false) throw new Error("查询失败");
-    const geo = await lookupGeo(data.ip, geoCache, true).catch(() => null);
-    const cc = geo?.cc || String(data.country_code || "").toUpperCase();
-    const asn = geo?.asn || (data.connection?.asn ? `AS${data.connection.asn}` : "");
-    const fallbackLoc = dedupeLocParts([
-      localizeGeoText(data.country || "", cc) || translateCountryCodeToZh(cc),
-      localizeGeoText(data.region || ""),
-      localizeGeoText(data.city || ""),
-    ]).join(" ");
-    const fallbackIsp = localizeIspToZh(data.connection?.isp || data.connection?.org || "");
-    const geoSummary = geo
-      ? formatTerminalGeo(geo.locationLabel, geo.org, cc)
-      : formatTerminalGeo(fallbackLoc, fallbackIsp, cc);
-    return {
-      ip: data.ip,
-      cc,
-      rttMs,
-      geoSummary,
-      meta: [`来自于：${geoSummary}`, asn].filter(Boolean).join(" · "),
-    };
+  if (key === "ddnspod") {
+    const urls =
+      family === 4
+        ? ["https://ipv4.ddnspod.com/", "https://4.wsmdn.top/"]
+        : ["https://ipv6.ddnspod.com/", "https://6.wsmdn.top/"];
+    return fetchPlainIpWithFallback(urls, family, geoCache, "CN");
+  }
+
+  if (key === "cloudflare") {
+    const urls =
+      family === 4 ? ["https://ipv4.icanhazip.com/"] : ["https://ipv6.icanhazip.com/"];
+    return fetchPlainIpWithFallback(urls, family, geoCache, "");
   }
 
   if (key === "identme") {
+    const url = family === 4 ? "https://v4.ident.me/json" : "https://v6.ident.me/json";
     const t0 = performance.now();
-    const data = await fetchJsonWithTimeout("https://v4.ident.me/json", 5000);
+    const data = await fetchJsonWithTimeout(url, 5000);
     const rttMs = Math.max(1, Math.round(performance.now() - t0));
-    if (!data?.ip) throw new Error("空响应");
-    const geo = await lookupGeo(data.ip, geoCache, true).catch(() => null);
-    const cc = geo?.cc || String(data.cc || "").toUpperCase();
-    const asn = geo?.asn || (data.asn ? `AS${data.asn}` : "");
+    const ip = assertStackIp(data?.ip, family);
+    const geo = await lookupGeo(ip, geoCache, true).catch(() => null);
+    const cc = geo?.cc || String(data?.cc || "").toUpperCase();
+    const asn = geo?.asn || (data?.asn ? `AS${data.asn}` : "");
     const fallbackLoc = dedupeLocParts([
-      localizeGeoText(data.country || "", cc) || translateCountryCodeToZh(cc),
-      localizeGeoText(data.city || ""),
+      localizeGeoText(data?.country || "", cc) || translateCountryCodeToZh(cc),
+      localizeGeoText(data?.city || ""),
     ]).join(" ");
-    const fallbackIsp = localizeIspToZh(data.aso || "");
+    const fallbackIsp = localizeIspToZh(data?.aso || "");
     const geoSummary = geo
       ? formatTerminalGeo(geo.locationLabel, geo.org, cc)
       : formatTerminalGeo(fallbackLoc, fallbackIsp, cc);
     return {
-      ip: data.ip,
+      status: "ok",
+      ip,
       cc,
       rttMs,
       geoSummary,
@@ -1429,76 +1505,118 @@ async function fetchMultiSourceEntry(key, geoCache) {
   throw new Error("未知检测源");
 }
 
+async function fetchMultiSourceDualStack(key, geoCache) {
+  const [r4, r6] = await Promise.allSettled([
+    fetchSingleStackSource(key, 4, geoCache),
+    fetchSingleStackSource(key, 6, geoCache),
+  ]);
+  return {
+    v4:
+      r4.status === "fulfilled"
+        ? r4.value
+        : { status: "error", error: r4.reason?.message || "IPv4 超时" },
+    v6:
+      r6.status === "fulfilled"
+        ? r6.value
+        : { status: "error", error: r6.reason?.message || "无 IPv6 / 超时" },
+  };
+}
+
+function renderDualStackSubLine(label, entry, isDomestic) {
+  const tagClass = label === "IPv6" ? "proto-v6" : "proto-v4";
+  if (!entry || entry.status === "loading") {
+    return `
+      <div class="multi-source-stack-line">
+        <span class="proto-tag ${tagClass}">${label}</span>
+        <span class="multi-source-meta">测速中...</span>
+      </div>
+    `;
+  }
+  if (entry.status === "error") {
+    return `
+      <div class="multi-source-stack-line">
+        <span class="proto-tag ${tagClass}">${label}</span>
+        <span class="multi-source-meta">${escapeHtml(entry.error || (label === "IPv6" ? "无 IPv6 / 超时" : "探测失败"))}</span>
+      </div>
+    `;
+  }
+  const isCn = entry.cc === "CN";
+  const ipPrivacy = isCn ? "ip cn" : "ip";
+  const metaPrivacy = isCn ? ' data-privacy="cn"' : "";
+  const ccLabel = entry.cc ? translateCountryCodeToZh(entry.cc) : "在线";
+  const badgeLevel = isDomestic ? "info" : isCn ? "warn" : "ok";
+  const rttBadge =
+    typeof entry.rttMs === "number" && entry.rttMs > 0
+      ? `<span class="badge badge-neutral mono">${entry.rttMs} ms</span>`
+      : "";
+  return `
+    <div class="multi-source-stack-line">
+      <div class="multi-source-stack-head">
+        <span class="proto-tag ${tagClass}">${label}</span>
+        <code class="multi-source-ip mono" data-privacy="${ipPrivacy}">${escapeHtml(entry.ip)}</code>
+        <span class="badge badge-${badgeLevel}">${escapeHtml(ccLabel)}</span>
+        ${rttBadge}
+      </div>
+      <span class="multi-source-meta"${metaPrivacy}>${escapeHtml(entry.meta || "--")}</span>
+    </div>
+  `;
+}
+
 function renderMultiSourceList() {
   const listEl = document.getElementById("multi-source-list");
   if (!listEl) return;
 
-  const overseasSuccessIps = [];
+  const usV4Ips = [];
   let loadingCount = 0;
 
-  const rowsHtml = MULTI_IP_SOURCES.map((src) => {
-    const entry = multiSourceState.get(src.key) || { status: "loading" };
-    if (entry.status === "loading") {
-      loadingCount += 1;
-      return `
-        <div class="multi-source-row">
-          <div class="multi-source-main">
-            <div class="multi-source-top">
-              <span class="multi-source-name">${escapeHtml(src.name)}</span>
-              <span class="badge badge-neutral">测速中</span>
+  const groups = [
+    { key: "cn", title: "中国源（2 个 · IPv4 / IPv6）" },
+    { key: "us", title: "美国 / 海外源（2 个 · IPv4 / IPv6）" },
+  ];
+
+  const html = groups
+    .map((group) => {
+      const sources = MULTI_IP_SOURCES.filter((s) => s.region === group.key);
+      const rows = sources
+        .map((src) => {
+          const entry = multiSourceState.get(src.key) || {
+            v4: { status: "loading" },
+            v6: { status: "loading" },
+          };
+          if (entry.v4?.status === "loading" || entry.v6?.status === "loading") {
+            loadingCount += 1;
+          }
+          if (!src.isDomestic && entry.v4?.status === "ok" && entry.v4.ip) {
+            usV4Ips.push(entry.v4.ip);
+          }
+          const btnDisabled =
+            entry.v4?.status === "loading" && entry.v6?.status === "loading" ? " disabled" : "";
+          return `
+            <div class="multi-source-row">
+              <div class="multi-source-main">
+                <div class="multi-source-top">
+                  <span class="multi-source-name">${escapeHtml(src.name)}</span>
+                  <button class="copy-mini-btn" type="button" data-refresh-source="${escapeHtml(src.key)}"${btnDisabled}>刷新</button>
+                </div>
+                <div class="multi-source-stack-list">
+                  ${renderDualStackSubLine("IPv4", entry.v4, src.isDomestic)}
+                  ${renderDualStackSubLine("IPv6", entry.v6, src.isDomestic)}
+                </div>
+              </div>
             </div>
-            <div class="multi-source-ip mono muted-text">正在探测...</div>
-          </div>
-          <button class="copy-mini-btn" type="button" data-refresh-source="${escapeHtml(src.key)}" disabled>刷新</button>
+          `;
+        })
+        .join("");
+      return `
+        <div class="multi-source-group">
+          <div class="multi-source-group-title">${escapeHtml(group.title)}</div>
+          ${rows}
         </div>
       `;
-    }
+    })
+    .join("");
 
-    if (entry.status === "error") {
-      return `
-        <div class="multi-source-row">
-          <div class="multi-source-main">
-            <div class="multi-source-top">
-              <span class="multi-source-name">${escapeHtml(src.name)}</span>
-              <span class="badge badge-bad">失败</span>
-            </div>
-            <div class="multi-source-meta">${escapeHtml(entry.error || "接口超时或被拦截")}</div>
-          </div>
-          <button class="copy-mini-btn" type="button" data-refresh-source="${escapeHtml(src.key)}">重试</button>
-        </div>
-      `;
-    }
-
-    if (!src.isDomestic) {
-      overseasSuccessIps.push(entry.ip);
-    }
-    const isCn = entry.cc === "CN";
-    const ipPrivacy = isCn ? "ip cn" : "ip";
-    const metaPrivacy = isCn ? ' data-privacy="cn"' : "";
-    const badgeLevel = src.isDomestic ? "info" : isCn ? "warn" : "ok";
-    const ccLabel = entry.cc ? translateCountryCodeToZh(entry.cc) : "在线";
-    const rttBadge =
-      typeof entry.rttMs === "number" && entry.rttMs > 0
-        ? `<span class="badge badge-neutral mono">${entry.rttMs} ms</span>`
-        : "";
-
-    return `
-      <div class="multi-source-row">
-        <div class="multi-source-main">
-          <div class="multi-source-top">
-            <span class="multi-source-name">${escapeHtml(src.name)}</span>
-            <span class="badge badge-${badgeLevel}">${escapeHtml(ccLabel)}</span>
-            ${rttBadge}
-          </div>
-          <code class="multi-source-ip mono" data-privacy="${ipPrivacy}">${escapeHtml(entry.ip)}</code>
-          <span class="multi-source-meta"${metaPrivacy}>${escapeHtml(entry.meta || "--")}</span>
-        </div>
-        <button class="copy-mini-btn" type="button" data-refresh-source="${escapeHtml(src.key)}">刷新</button>
-      </div>
-    `;
-  }).join("");
-
-  listEl.innerHTML = rowsHtml;
+  listEl.innerHTML = html;
   listEl.querySelectorAll("[data-refresh-source]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.dataset.refreshSource;
@@ -1508,15 +1626,14 @@ function renderMultiSourceList() {
 
   if (loadingCount > 0) {
     setBadge("multi-source-badge", "测速中", "neutral");
-  } else if (overseasSuccessIps.length === 0) {
-    const hasIpip = multiSourceState.get("ipip")?.status === "ok";
-    setBadge("multi-source-badge", hasIpip ? "仅国内可达" : "检测失败", hasIpip ? "warn" : "bad");
+  } else if (usV4Ips.length === 0) {
+    setBadge("multi-source-badge", "海外源不可达", "warn");
   } else {
-    const distinct = new Set(overseasSuccessIps);
+    const distinct = new Set(usV4Ips);
     if (distinct.size === 1) {
-      setBadge("multi-source-badge", "海外源一致", "ok");
+      setBadge("multi-source-badge", "美国源 IPv4 一致", "ok");
     } else {
-      setBadge("multi-source-badge", `海外多出口分流 (${distinct.size} 个 IP)`, "warn");
+      setBadge("multi-source-badge", `美国源多出口分流 (${distinct.size} 个 IP)`, "warn");
     }
   }
 
@@ -1525,35 +1642,33 @@ function renderMultiSourceList() {
 
 export async function refreshSingleIpSource(key, geoCache = new Map()) {
   const prevRun = multiSourceRunId;
-  multiSourceState.set(key, { status: "loading" });
+  multiSourceState.set(key, {
+    v4: { status: "loading" },
+    v6: { status: "loading" },
+  });
   renderMultiSourceList();
 
-  try {
-    const res = await fetchMultiSourceEntry(key, geoCache);
-    if (prevRun !== multiSourceRunId) return;
-    multiSourceState.set(key, { status: "ok", ...res });
-  } catch (err) {
-    if (prevRun !== multiSourceRunId) return;
-    multiSourceState.set(key, { status: "error", error: err?.message || "请求超时" });
-  }
+  const res = await fetchMultiSourceDualStack(key, geoCache);
+  if (prevRun !== multiSourceRunId) return;
+  multiSourceState.set(key, res);
   renderMultiSourceList();
 }
 
 export async function runMultiSourceIpChecks(geoCache = new Map()) {
   const currentRun = ++multiSourceRunId;
-  MULTI_IP_SOURCES.forEach((s) => multiSourceState.set(s.key, { status: "loading" }));
+  MULTI_IP_SOURCES.forEach((s) =>
+    multiSourceState.set(s.key, {
+      v4: { status: "loading" },
+      v6: { status: "loading" },
+    })
+  );
   renderMultiSourceList();
 
   await Promise.all(
     MULTI_IP_SOURCES.map(async (src) => {
-      try {
-        const res = await fetchMultiSourceEntry(src.key, geoCache);
-        if (currentRun !== multiSourceRunId) return;
-        multiSourceState.set(src.key, { status: "ok", ...res });
-      } catch (err) {
-        if (currentRun !== multiSourceRunId) return;
-        multiSourceState.set(src.key, { status: "error", error: err?.message || "请求超时" });
-      }
+      const res = await fetchMultiSourceDualStack(src.key, geoCache);
+      if (currentRun !== multiSourceRunId) return;
+      multiSourceState.set(src.key, res);
       renderMultiSourceList();
     })
   );

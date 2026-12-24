@@ -615,19 +615,110 @@ code {
 /* Diagnostics Grid */
 .diag-grid {
   display: grid;
-  grid-template-columns: 1.15fr 1fr 1fr;
+  grid-template-columns: 0.95fr 1.85fr;
   gap: 16px;
+  align-items: stretch;
+}
+
+.dual-stack-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.stack-cell {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stack-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stack-cell .ip-main-row {
+  margin-bottom: 2px;
+  background: var(--bg-elevated);
+}
+
+.dual-stack-foot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.84rem;
+  color: var(--text-strong);
+}
+
+.env-section-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 8px;
+  letter-spacing: 0.02em;
+}
+
+.multi-source-group + .multi-source-group {
+  margin-top: 12px;
+}
+
+.multi-source-group-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  letter-spacing: 0.02em;
+}
+
+.multi-source-stack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.multi-source-stack-line {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.multi-source-stack-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.multi-source-top {
+  justify-content: space-between;
 }
 
 .sub-diag-grid {
   margin-top: 16px;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 1fr;
   gap: 16px;
 }
 
 .sub-diag-grid.has-cf {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
 }
 
 /* Privacy Mask Toggles & Blur */
@@ -2068,6 +2159,7 @@ body.mask-cn-info [data-privacy~="cn"] {
   }
 
   .diag-grid,
+  .dual-stack-grid,
   .sub-diag-grid,
   .sub-diag-grid.has-cf,
   .extra-diag-grid,

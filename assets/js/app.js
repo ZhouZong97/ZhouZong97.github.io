@@ -2,19 +2,20 @@ import { initThemeController } from "./theme.js";
 import {
   getIpGeoSummaryPlainText,
   initDeepLinkControls,
+  initDeviceBrowserInfo,
   initPrivacyControls,
   runDnsLeakCheck,
   runIpDiagnostics,
   runMultiSourceIpChecks,
-} from "./ip-check.js?v=20261224d";
+} from "./ip-check.js?v=20261224e";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261224d";
-import { initAiNavigation } from "./nav.js?v=20261224d";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224d";
+} from "./ai-status.js?v=20261224e";
+import { initAiNavigation } from "./nav.js?v=20261224e";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224e";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
@@ -161,6 +162,7 @@ function bootstrap() {
   initThemeController();
   const initialRoute = initRouter();
   initPrivacyControls();
+  initDeviceBrowserInfo();
   initDeepLinkControls();
   initStatusRangeSwitcher();
   initProbeRegionSwitcher();
