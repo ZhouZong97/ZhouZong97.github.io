@@ -805,36 +805,68 @@ body.mask-cn-info [data-privacy~="cn"] {
   font-size: 0.8rem;
 }
 
-/* General Website Latency Probes (CN / Global) */
-.general-probes-card {
-  margin-top: 16px;
+/* Manual IP Detection Idle Banner */
+.ip-idle-banner {
+  margin-bottom: 16px;
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(135deg, var(--accent-soft), var(--bg-elevated));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  box-shadow: var(--shadow);
 }
 
-.general-probe-sections {
+.ip-idle-banner.hidden {
+  display: none;
+}
+
+.ip-idle-copy {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.ip-idle-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  margin-bottom: 4px;
+}
+
+.ip-idle-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+/* Merged Probe Sections (CN / Overseas inside Connectivity Card) */
+.probe-sections {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
-.general-probe-group-head {
+.probe-region-block + .probe-region-block {
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.probe-region-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 10px;
-  padding-bottom: 6px;
-  border-bottom: 1px dashed var(--border);
 }
 
-.general-probe-title {
+.probe-region-title {
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-strong);
-}
-
-.general-probe-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
 }
 
 /* Score Gauge */
@@ -1950,7 +1982,6 @@ body.mask-cn-info [data-privacy~="cn"] {
   .sub-diag-grid.has-cf,
   .extra-diag-grid,
   .deep-link-grid,
-  .general-probe-grid,
   .status-split,
   .cli-card,
   .docs-layout {

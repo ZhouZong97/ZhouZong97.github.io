@@ -5,15 +5,14 @@ import {
   runDnsLeakCheck,
   runIpDiagnostics,
   runMultiSourceIpChecks,
-} from "./ip-check.js?v=20261224";
+} from "./ip-check.js?v=20261224b";
 import {
-  initGeneralProbeSwitcher,
+  initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   runAiStatusChecks,
-  runGeneralSiteProbes,
-} from "./ai-status.js?v=20261224";
+} from "./ai-status.js?v=20261224b";
 import { initAiNavigation } from "./nav.js";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224b";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
@@ -23,7 +22,7 @@ const ROUTES = {
   cli: "AI Radar · 终端一键脚本",
 };
 
-const PLACEHOLDER_TEXTS = new Set(["", "--", "正在检测...", "正在探测..."]);
+const PLACEHOLDER_TEXTS = new Set(["", "--", "正在检测...", "正在探测...", "待手动检测", "未检测"]);
 
 let toastTimer = null;
 
@@ -142,7 +141,7 @@ function initCopyButtons() {
       const targetId = btn.dataset.copyTarget;
       const el = targetId ? document.getElementById(targetId) : null;
       const val = (el?.textContent || "").trim();
-      if (!val || PLACEHOLDER_TEXTS.has(val) || val.startsWith("未检测到")) {
+      if (!val || PLACEHOLDER_TEXTS.has(val) || val.startsWith("未检测到") || val.startsWith("待手动")) {
         showToast("暂无可复制的地址");
         return;
       }
@@ -157,9 +156,17 @@ function bootstrap() {
   initPrivacyControls();
   initDeepLinkControls();
   initStatusRangeSwitcher();
-  initGeneralProbeSwitcher();
+  initProbeRegionSwitcher();
   initCliSection();
   initCopyButtons();
+
+  const startIpBtn = document.getElementById("start-ip-check-btn");
+  if (startIpBtn) {
+    startIpBtn.addEventListener("click", () => {
+      runIpDiagnostics();
+      showToast("已开始 IP 全量检测");
+    });
+  }
 
   const refreshIpBtn = document.getElementById("refresh-ip-btn");
   if (refreshIpBtn) refreshIpBtn.addEventListener("click", () => runIpDiagnostics());
@@ -173,21 +180,18 @@ function bootstrap() {
   const refreshStatusBtn = document.getElementById("refresh-status-btn");
   if (refreshStatusBtn) refreshStatusBtn.addEventListener("click", () => runAiStatusChecks());
 
-  const refreshGeneralBtn = document.getElementById("refresh-general-probes-btn");
-  if (refreshGeneralBtn) refreshGeneralBtn.addEventListener("click", () => runGeneralSiteProbes());
-
   const recheckAllBtn = document.getElementById("recheck-all-btn");
   if (recheckAllBtn) {
     recheckAllBtn.addEventListener("click", () => {
       runIpDiagnostics();
       runAiStatusChecks();
-      showToast("已触发全量重新检测");
+      showToast("已触发 IP 与状态全量检测");
     });
   }
 
   initAiNavigation();
   initTutorials(copyText, initialRoute.route === "tutorials" ? initialRoute.subId : "");
-  runIpDiagnostics();
+  // IP tests are intentionally manual-only for privacy
   runAiStatusChecks();
 }
 

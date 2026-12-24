@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261224";
+import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261224b";
 
 // Exact requested order:
 // OpenAI -> Gemini -> Claude -> Grok -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
@@ -75,24 +75,23 @@ const OFFICIAL_PROVIDERS = [
 ];
 
 const CONNECTIVITY_TARGETS = [
-  { key: "openai", name: "OpenAI (ChatGPT)", url: "https://chatgpt.com/favicon.ico", host: "chatgpt.com" },
-  { key: "gemini", name: "Gemini", url: "https://gemini.google.com/favicon.ico", host: "gemini.google.com" },
-  { key: "claude", name: "Claude", url: "https://claude.ai/favicon.ico", host: "claude.ai" },
-  { key: "grok", name: "Grok", url: "https://grok.com/favicon.ico", host: "grok.com" },
-  { key: "github", name: "GitHub", url: "https://github.com/favicon.ico", host: "github.com" },
-  { key: "cloudflare", name: "Cloudflare", url: "https://www.cloudflare.com/favicon.ico", host: "cloudflare.com" },
-  { key: "qwen", name: "Qwen", url: "https://chat.qwen.ai/favicon.ico", host: "chat.qwen.ai" },
-  { key: "deepseek", name: "DeepSeek", url: "https://chat.deepseek.com/favicon.ico", host: "chat.deepseek.com" },
-  { key: "kimi", name: "Kimi", url: "https://kimi.moonshot.cn/favicon.ico", host: "kimi.moonshot.cn" },
-];
-
-const GENERAL_SITE_TARGETS = [
+  // 中国大陆（境内）
+  { key: "qwen", region: "cn", name: "Qwen", url: "https://chat.qwen.ai/favicon.ico", host: "chat.qwen.ai" },
+  { key: "deepseek", region: "cn", name: "DeepSeek", url: "https://chat.deepseek.com/favicon.ico", host: "chat.deepseek.com" },
+  { key: "kimi", region: "cn", name: "Kimi", url: "https://kimi.moonshot.cn/favicon.ico", host: "kimi.moonshot.cn" },
   { key: "baidu", region: "cn", name: "百度", url: "https://www.baidu.com/favicon.ico", host: "www.baidu.com" },
   { key: "bilibili", region: "cn", name: "哔哩哔哩", url: "https://www.bilibili.com/favicon.ico", host: "www.bilibili.com" },
   { key: "qq", region: "cn", name: "腾讯", url: "https://res.wx.qq.com/a/wx_fed/assets/res/NTI4MWU5.ico", host: "www.qq.com" },
   { key: "taobao", region: "cn", name: "淘宝", url: "https://www.taobao.com/favicon.ico", host: "www.taobao.com" },
   { key: "163", region: "cn", name: "网易", url: "https://www.163.com/favicon.ico", host: "www.163.com" },
   { key: "zhihu", region: "cn", name: "知乎", url: "https://static.zhihu.com/heifetz/favicon.ico", host: "www.zhihu.com" },
+  // 海外（境外）
+  { key: "openai", region: "global", name: "OpenAI (ChatGPT)", url: "https://chatgpt.com/favicon.ico", host: "chatgpt.com" },
+  { key: "gemini", region: "global", name: "Gemini", url: "https://gemini.google.com/favicon.ico", host: "gemini.google.com" },
+  { key: "claude", region: "global", name: "Claude", url: "https://claude.ai/favicon.ico", host: "claude.ai" },
+  { key: "grok", region: "global", name: "Grok", url: "https://grok.com/favicon.ico", host: "grok.com" },
+  { key: "github", region: "global", name: "GitHub", url: "https://github.com/favicon.ico", host: "github.com" },
+  { key: "cloudflare", region: "global", name: "Cloudflare", url: "https://www.cloudflare.com/favicon.ico", host: "cloudflare.com" },
   { key: "google", region: "global", name: "Google", url: "https://www.google.com/favicon.ico", host: "www.google.com" },
   { key: "youtube", region: "global", name: "YouTube", url: "https://www.youtube.com/favicon.ico", host: "www.youtube.com" },
   { key: "x", region: "global", name: "X (Twitter)", url: "https://x.com/favicon.ico", host: "x.com" },
@@ -102,11 +101,10 @@ const GENERAL_SITE_TARGETS = [
 ];
 
 let probeRunId = 0;
-let generalProbeRunId = 0;
 let activeRange = "24h"; // "24h" or "60m"
-let activeGeneralRegion = "all"; // "all" | "cn" | "global"
+let activeProbeRegion = "all"; // "all" | "cn" | "global"
 let latestOfficialList = [];
-let latestGeneralStates = [];
+let latestProbeStates = [];
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -450,31 +448,25 @@ function buildProbeItemHtml(item) {
 }
 
 function renderConnectivityProbes(states) {
+  latestProbeStates = states;
   const container = document.getElementById("probe-grid");
-  if (!container) return;
-  container.innerHTML = states.map(buildProbeItemHtml).join("");
-}
-
-function renderGeneralSiteProbes(states) {
-  latestGeneralStates = states;
-  const container = document.getElementById("general-probe-sections");
   if (!container) return;
 
   const groups = [
-    { key: "cn", title: "大陆常规网站", badge: "CN" },
-    { key: "global", title: "海外常规网站", badge: "GLOBAL" },
-  ].filter((g) => activeGeneralRegion === "all" || activeGeneralRegion === g.key);
+    { key: "cn", title: "中国大陆（境内）", badge: "CN" },
+    { key: "global", title: "海外（境外）", badge: "OVERSEAS" },
+  ].filter((g) => activeProbeRegion === "all" || activeProbeRegion === g.key);
 
   container.innerHTML = groups
     .map((g) => {
       const items = states.filter((s) => s.region === g.key);
       return `
-        <div class="general-probe-group">
-          <div class="general-probe-group-head">
-            <span class="general-probe-title">${escapeHtml(g.title)}</span>
-            <span class="badge badge-neutral">${escapeHtml(g.badge)} · ${items.length}</span>
+        <div class="probe-region-block">
+          <div class="probe-region-head">
+            <span class="probe-region-title">${escapeHtml(g.title)}</span>
+            <span class="badge badge-neutral">${escapeHtml(g.badge)} · ${items.length} 项</span>
           </div>
-          <div class="general-probe-grid">
+          <div class="probe-list">
             ${items.map(buildProbeItemHtml).join("")}
           </div>
         </div>
@@ -483,8 +475,8 @@ function renderGeneralSiteProbes(states) {
     .join("");
 }
 
-export function initGeneralProbeSwitcher() {
-  const switcher = document.getElementById("general-region-switcher");
+export function initProbeRegionSwitcher() {
+  const switcher = document.getElementById("probe-region-switcher");
   if (!switcher) return;
 
   switcher.querySelectorAll(".range-btn").forEach((btn) => {
@@ -492,61 +484,15 @@ export function initGeneralProbeSwitcher() {
       e.preventDefault();
       const region = btn.dataset.region;
       if (region !== "all" && region !== "cn" && region !== "global") return;
-      activeGeneralRegion = region;
+      activeProbeRegion = region;
       switcher.querySelectorAll(".range-btn").forEach((b) => {
         b.classList.toggle("active", b === btn);
       });
-      if (latestGeneralStates.length) {
-        renderGeneralSiteProbes(latestGeneralStates);
+      if (latestProbeStates.length) {
+        renderConnectivityProbes(latestProbeStates);
       }
     });
   });
-}
-
-async function runGeneralTargetAveragedProbe(targetState, states, currentRunId) {
-  const totalSamples = DEFAULT_CONFIG.RTT_SAMPLES;
-
-  for (let i = 0; i < totalSamples; i += 1) {
-    if (currentRunId !== generalProbeRunId) return;
-
-    targetState.attempt = i + 1;
-    renderGeneralSiteProbes(states);
-
-    const rtt = await probeOnce(targetState.url, DEFAULT_CONFIG.RTT_TIMEOUT_MS);
-    if (currentRunId !== generalProbeRunId) return;
-
-    targetState.samples.push(rtt);
-
-    const valid = targetState.samples.filter((v) => v !== null);
-    targetState.successCount = valid.length;
-    targetState.avgRtt = valid.length
-      ? Math.round(valid.reduce((sum, v) => sum + v, 0) / valid.length)
-      : null;
-
-    if (i < totalSamples - 1) {
-      renderGeneralSiteProbes(states);
-      await sleep(DEFAULT_CONFIG.RTT_INTERVAL_MS);
-    }
-  }
-
-  if (currentRunId !== generalProbeRunId) return;
-  targetState.done = true;
-  renderGeneralSiteProbes(states);
-}
-
-export async function runGeneralSiteProbes() {
-  const currentRunId = ++generalProbeRunId;
-  const states = GENERAL_SITE_TARGETS.map((target) => ({
-    ...target,
-    samples: [],
-    attempt: 0,
-    successCount: 0,
-    avgRtt: null,
-    done: false,
-  }));
-
-  renderGeneralSiteProbes(states);
-  await Promise.all(states.map((st) => runGeneralTargetAveragedProbe(st, states, currentRunId)));
 }
 
 async function runTargetAveragedProbe(targetState, states, currentRunId) {
@@ -626,6 +572,5 @@ export async function runAiStatusChecks() {
       }
     }),
     ...probeStates.map((st) => runTargetAveragedProbe(st, probeStates, currentRunId)),
-    runGeneralSiteProbes(),
   ]);
 }

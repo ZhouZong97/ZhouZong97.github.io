@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261224" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261224b" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -91,7 +91,7 @@
               <path d="M21 12a9 9 0 1 1-2.64-6.36" stroke-linecap="round"></path>
               <path d="M21 3v6h-6" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
-            <span>重新全量检测</span>
+            <span>开始 IP 与状态全量检测</span>
           </button>
           <a href="#/nav" data-route="nav" class="btn btn-outline">直达 AI 导航</a>
         </div>
@@ -112,8 +112,21 @@
               <input id="toggle-mask-cn" type="checkbox" />
               <span>隐藏境内信息</span>
             </label>
-            <button id="refresh-ip-btn" class="btn btn-ghost btn-sm" type="button">刷新 IP 检测</button>
+            <button id="refresh-ip-btn" class="btn btn-ghost btn-sm" type="button">开始 / 刷新 IP 检测</button>
           </div>
+        </div>
+
+        <!-- Prominent manual trigger banner -->
+        <div id="ip-idle-banner" class="ip-idle-banner" role="region" aria-label="手动触发 IP 检测提示">
+          <div class="ip-idle-copy">
+            <div class="ip-idle-title">隐私保护：默认不自动获取或展示任何 IP 信息</div>
+            <p class="ip-idle-desc">
+              为避免打开页面即暴露本机公网 / 境内出口与 WebRTC 地址，所有双栈 IP、境内分流、WebRTC、多源对照及 DNS 泄露测试均需你手动触发。
+            </p>
+          </div>
+          <button id="start-ip-check-btn" class="btn btn-primary" type="button">
+            开始检测所有 IP 信息
+          </button>
         </div>
 
         <!-- Mild dual-stack warning banner -->
@@ -124,7 +137,7 @@
           <article class="card score-card">
             <div class="card-head">
               <span class="card-label">AI 环境可用度评分</span>
-              <span id="score-badge" class="badge badge-neutral">检测中</span>
+              <span id="score-badge" class="badge badge-neutral">待检测</span>
             </div>
             <div class="score-body">
               <div class="gauge-wrap">
@@ -138,7 +151,7 @@
                 </div>
               </div>
               <div class="score-meta">
-                <p id="score-summary" class="score-summary">正在汇总双栈出口、IP 类型与浏览器一致性...</p>
+                <p id="score-summary" class="score-summary">默认不自动探测 IP，请点击上方「开始检测所有 IP 信息」按钮启动测试。</p>
                 <div id="ai-unlock-badges" class="unlock-pills"></div>
               </div>
             </div>
@@ -151,10 +164,10 @@
                 <span class="proto-tag proto-v4">IPv4</span>
                 <span class="card-label">主力出口节点</span>
               </div>
-              <span id="v4-status-badge" class="badge badge-neutral">探测中</span>
+              <span id="v4-status-badge" class="badge badge-neutral">待检测</span>
             </div>
             <div class="ip-main-row">
-              <code id="v4-ip" class="ip-address mono" data-privacy="ip">正在检测...</code>
+              <code id="v4-ip" class="ip-address mono" data-privacy="ip">待手动检测</code>
               <button class="copy-mini-btn" data-copy-target="v4-ip" type="button" title="复制 IPv4">复制</button>
             </div>
             <dl class="kv-list">
@@ -171,10 +184,10 @@
                 <span class="proto-tag proto-v6">IPv6</span>
                 <span class="card-label">双栈出口探测</span>
               </div>
-              <span id="v6-status-badge" class="badge badge-neutral">探测中</span>
+              <span id="v6-status-badge" class="badge badge-neutral">待检测</span>
             </div>
             <div class="ip-main-row">
-              <code id="v6-ip" class="ip-address ip-address-v6 mono" data-privacy="ip">正在检测...</code>
+              <code id="v6-ip" class="ip-address ip-address-v6 mono" data-privacy="ip">待手动检测</code>
               <button class="copy-mini-btn" data-copy-target="v6-ip" type="button" title="复制 IPv6">复制</button>
             </div>
             <dl class="kv-list">
@@ -191,7 +204,7 @@
           <article class="card">
             <div class="card-head">
               <span class="card-label">国内直连对照（境内 IPv4 / IPv6）</span>
-              <span id="cn-status-badge" class="badge badge-neutral">探测中</span>
+              <span id="cn-status-badge" class="badge badge-neutral">待检测</span>
             </div>
 
             <div class="cn-stack-list">
@@ -200,7 +213,7 @@
                   <span class="proto-tag proto-v4">境内 IPv4</span>
                   <button class="copy-mini-btn" data-copy-target="cn-v4-ip" type="button" title="复制境内 IPv4">复制</button>
                 </div>
-                <code id="cn-v4-ip" class="cn-ip-val mono" data-privacy="ip cn">正在探测...</code>
+                <code id="cn-v4-ip" class="cn-ip-val mono" data-privacy="ip cn">待手动检测</code>
                 <span id="cn-v4-location" class="cn-ip-loc" data-privacy="cn">--</span>
               </div>
 
@@ -209,7 +222,7 @@
                   <span class="proto-tag proto-v6">境内 IPv6</span>
                   <button class="copy-mini-btn" data-copy-target="cn-v6-ip" type="button" title="复制境内 IPv6">复制</button>
                 </div>
-                <code id="cn-v6-ip" class="cn-ip-val cn-ip-val-v6 mono" data-privacy="ip cn">正在探测...</code>
+                <code id="cn-v6-ip" class="cn-ip-val cn-ip-val-v6 mono" data-privacy="ip cn">待手动检测</code>
                 <span id="cn-v6-location" class="cn-ip-loc" data-privacy="cn">--</span>
               </div>
             </div>
@@ -222,7 +235,7 @@
           <article class="card">
             <div class="card-head">
               <span class="card-label">浏览器环境与 WebRTC 多地址探测</span>
-              <span id="env-status-badge" class="badge badge-neutral">检测中</span>
+              <span id="env-status-badge" class="badge badge-neutral">待检测</span>
             </div>
             <dl class="kv-list">
               <div><dt>浏览器时区</dt><dd id="env-tz" class="mono">--</dd></div>
@@ -232,7 +245,7 @@
             <div class="webrtc-block">
               <div class="webrtc-block-title">WebRTC 探测到的地址与地区</div>
               <div id="env-webrtc-list" class="webrtc-list">
-                <div class="muted-text" style="margin:0">正在收集 ICE 候选地址...</div>
+                <div class="muted-text" style="margin:0">待手动点击检测后收集 WebRTC 候选地址</div>
               </div>
             </div>
           </article>
@@ -252,12 +265,12 @@
             <div class="card-head">
               <span class="card-label">多源出口 IP 并排对照</span>
               <div class="card-head-tools">
-                <span id="multi-source-badge" class="badge badge-neutral">探测中</span>
+                <span id="multi-source-badge" class="badge badge-neutral">待检测</span>
                 <button id="refresh-multi-source-btn" class="copy-mini-btn" type="button">刷新全部</button>
               </div>
             </div>
             <div id="multi-source-list" class="multi-source-list">
-              <div class="muted-text" style="margin:0">正在并发查询多个海外出口检测源...</div>
+              <div class="muted-text" style="margin:0">待手动点击检测后并发查询多源出口 IP</div>
             </div>
           </article>
 
@@ -265,11 +278,11 @@
             <div class="card-head">
               <span class="card-label">DNS 泄露检测</span>
               <div class="card-head-tools">
-                <span id="dns-leak-badge" class="badge badge-neutral">探测中</span>
+                <span id="dns-leak-badge" class="badge badge-neutral">待检测</span>
                 <button id="refresh-dns-leak-btn" class="copy-mini-btn" type="button">重新检测</button>
               </div>
             </div>
-            <p id="dns-leak-summary" class="dns-leak-summary">正在检测当前 DNS 解析出口...</p>
+            <p id="dns-leak-summary" class="dns-leak-summary">待手动点击检测后执行 DNS 泄露探测</p>
             <div id="dns-leak-list" class="dns-leak-list"></div>
           </article>
         </div>
@@ -283,7 +296,7 @@
                 <button id="deep-ip-v4-btn" type="button" class="range-btn active">IPv4</button>
                 <button id="deep-ip-v6-btn" type="button" class="range-btn">IPv6</button>
               </div>
-              <code id="deep-target-ip" class="deep-target-ip mono" data-privacy="ip">--</code>
+              <code id="deep-target-ip" class="deep-target-ip mono" data-privacy="ip">待手动检测</code>
             </div>
           </div>
           <div class="deep-link-grid">
@@ -345,29 +358,20 @@
         <div class="card">
           <div class="card-head">
             <span class="card-label">当前网络连通性与响应延迟（3次平均 RTT）</span>
-            <span class="muted-tag">基于浏览器实测</span>
+            <div class="status-head-tools">
+              <div class="range-switcher" id="probe-region-switcher" role="group" aria-label="测速地区筛选">
+                <button type="button" class="range-btn active" data-region="all">全部</button>
+                <button type="button" class="range-btn" data-region="cn">大陆</button>
+                <button type="button" class="range-btn" data-region="global">海外</button>
+              </div>
+            </div>
           </div>
-          <div id="probe-grid" class="probe-list"></div>
+          <div id="probe-grid" class="probe-sections"></div>
           <p class="card-footnote">
             注：每个目标连续发送 3 次探活请求取有效响应的算术平均值（ms），仅反映当前网络的握手连通性与往返耗时；地区解锁情况请结合 IP 双栈检测或 <code>check.sh</code> 脚本判断。
           </p>
         </div>
       </div>
-
-      <article class="card general-probes-card" id="card-general-probes">
-        <div class="card-head">
-          <span class="card-label">常规网站连通测速（3次平均 RTT · 大陆 / 海外）</span>
-          <div class="status-head-tools">
-            <div class="range-switcher" id="general-region-switcher" role="group" aria-label="测速地区筛选">
-              <button type="button" class="range-btn active" data-region="all">全部</button>
-              <button type="button" class="range-btn" data-region="cn">大陆</button>
-              <button type="button" class="range-btn" data-region="global">海外</button>
-            </div>
-            <button id="refresh-general-probes-btn" class="copy-mini-btn" type="button">重新测速</button>
-          </div>
-        </div>
-        <div id="general-probe-sections" class="general-probe-sections"></div>
-      </article>
     </section>
 
     <!-- Page 3: AI Websites Navigation -->
@@ -475,6 +479,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261224"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261224b"></script>
 </body>
 </html>

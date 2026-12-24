@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224b";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -36,6 +36,7 @@ const MULTI_IP_SOURCES = [
 let ipRunId = 0;
 let multiSourceRunId = 0;
 let dnsLeakRunId = 0;
+let hasRunIpDiagnostics = false;
 let activeDeepStack = "v4";
 let latestExitState = { v4: null, v6: null };
 const multiSourceState = new Map();
@@ -811,7 +812,7 @@ function updateDeepLinks() {
     v6Btn.disabled = !v6Ip && Boolean(v4Ip);
   }
   if (targetEl) {
-    targetEl.textContent = targetIp || "未检测到出口 IP";
+    targetEl.textContent = targetIp || (hasRunIpDiagnostics ? "未检测到出口 IP" : "待手动检测");
   }
   if (scamEl) {
     scamEl.href = targetIp
@@ -1160,12 +1161,26 @@ export async function runDnsLeakCheck() {
 export async function runIpDiagnostics() {
   const currentRunId = ++ipRunId;
   const geoCache = new Map();
+  hasRunIpDiagnostics = true;
+
+  const idleBanner = document.getElementById("ip-idle-banner");
+  if (idleBanner) idleBanner.classList.add("hidden");
+
+  const refreshBtn = document.getElementById("refresh-ip-btn");
+  if (refreshBtn) refreshBtn.textContent = "重新检测 IP";
 
   setBadge("v4-status-badge", "探测中", "neutral");
   setBadge("v6-status-badge", "探测中", "neutral");
   setBadge("cn-status-badge", "探测中", "neutral");
   setBadge("env-status-badge", "检测中", "neutral");
   setBadge("score-badge", "计算中", "neutral");
+  setText("v4-ip", "正在检测...");
+  setText("v6-ip", "正在检测...");
+  setText("cn-v4-ip", "正在探测...");
+  setText("cn-v6-ip", "正在探测...");
+  setText("score-summary", "正在汇总双栈出口、IP 类型与浏览器一致性...");
+  const webrtcEl = document.getElementById("env-webrtc-list");
+  if (webrtcEl) webrtcEl.innerHTML = `<div class="muted-text" style="margin:0">正在收集 ICE 候选地址...</div>`;
 
   const alertEl = document.getElementById("dual-stack-alert");
   if (alertEl) alertEl.classList.add("hidden");
