@@ -15,7 +15,7 @@ import {
   runAiStatusChecks,
 } from "./ai-status.js?v=20261225a";
 import { initAiNavigation } from "./nav.js?v=20261225a";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261225e";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261225f";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",

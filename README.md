@@ -34,7 +34,7 @@ curl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip
 # 终端 AI 地区解锁检测（支持 -M 4 / -M 6）
 bash <(curl -Ls https://zhouzong97.github.io/check.sh)
 
-# 新增或删除 content/<年份>/<月份>/<slug>/ 文章与配图后，重建实用教程目录索引
+# 新增或删除 content/<分类>/<年份>/<月份>/<slug>/ 文章与配图后，重建实用教程目录索引
 python3 scripts/build_tutorials.py
 ```
 

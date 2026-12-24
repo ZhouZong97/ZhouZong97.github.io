@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Zero-dependency tutorial index builder for Page Bundles under content/<YYYY>/<MM>/<slug>/."""
+"""Zero-dependency tutorial index builder for Page Bundles under content/<category>/<YYYY>/<MM>/<slug>/."""
 
 from __future__ import annotations
 
 import json
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE_JSON = ROOT / "data" / "tutorials-base.json"
 OUT_JSON = ROOT / "data" / "tutorials.json"
 CONTENT_DIR = ROOT / "content"
 
-REQUIRED_FIELDS = ("id", "title", "category", "summary")
+REQUIRED_FIELDS = ("id", "title", "summary")
 EXTERNAL_PREFIXES = ("http://", "https://", "/", "data:")
+PRIMARY_CATEGORY = "网站使用与说明"
 
 
 def is_external_src(src: str) -> bool:
@@ -26,36 +27,23 @@ def load_json(path: Path):
 
 
 def build_index() -> int:
-    if not BASE_JSON.is_file():
-        print(f"ERROR: Missing base tutorials file: {BASE_JSON}", file=sys.stderr)
+    if not CONTENT_DIR.is_dir():
+        print(f"ERROR: Missing content directory: {CONTENT_DIR}", file=sys.stderr)
         return 1
 
-    base_entries = load_json(BASE_JSON)
-    if not isinstance(base_entries, list):
-        print("ERROR: data/tutorials-base.json must be a JSON array", file=sys.stderr)
-        return 1
-
+    bundle_files = sorted(CONTENT_DIR.glob("*/*/*/*/article.json"))
     seen_ids: set[str] = set()
-    for entry in base_entries:
-        eid = str(entry.get("id") or "").strip()
-        if not eid:
-            print("ERROR: Base entry missing id", file=sys.stderr)
-            return 1
-        if eid in seen_ids:
-            print(f"ERROR: Duplicate id in base entries: {eid}", file=sys.stderr)
-            return 1
-        seen_ids.add(eid)
-
-    bundle_files = sorted(CONTENT_DIR.glob("*/*/*/article.json")) if CONTENT_DIR.is_dir() else []
-    bundles: list[tuple[tuple[str, str, str, str], dict]] = []
+    category_buckets: dict[str, list[tuple[tuple, dict]]] = {}
     verified_images = 0
 
     for art_path in bundle_files:
-        rel_art = art_path.relative_to(ROOT).as_posix()
+        rel_parts = art_path.relative_to(ROOT).parts
+        rel_art = "/".join(rel_parts)
+        encoded_rel_art = "/".join(quote(p) for p in rel_parts)
         bundle_dir = art_path.parent
         month_dir = bundle_dir.parent.name
         year_dir = bundle_dir.parent.parent.name
-        slug_dir = bundle_dir.name
+        folder_category = bundle_dir.parent.parent.parent.name
 
         data = load_json(art_path)
         if not isinstance(data, dict):
@@ -66,6 +54,11 @@ def build_index() -> int:
             if not str(data.get(field) or "").strip():
                 print(f"ERROR: {rel_art} missing required field: {field}", file=sys.stderr)
                 return 1
+
+        category = str(data.get("category") or folder_category).strip()
+        if not category:
+            print(f"ERROR: {rel_art} missing category", file=sys.stderr)
+            return 1
 
         art_id = str(data["id"]).strip()
         if art_id in seen_ids:
@@ -93,8 +86,20 @@ def build_index() -> int:
                     return 1
                 verified_images += 1
 
-        published_at = str(data.get("publishedAt") or "").strip()
-        sort_key = (published_at or f"{year_dir}-{month_dir}", year_dir, month_dir, art_id)
+        order_val = data.get("order")
+        if isinstance(order_val, int) and not isinstance(order_val, bool):
+            item_sort_key = (0, order_val, "", "", "", art_id)
+        else:
+            published_at = str(data.get("publishedAt") or "").strip()
+            date_key = published_at or f"{year_dir}-{month_dir}"
+            item_sort_key = (
+                1,
+                0,
+                tuple(-ord(c) for c in date_key),
+                tuple(-ord(c) for c in year_dir),
+                tuple(-ord(c) for c in month_dir),
+                tuple(-ord(c) for c in art_id),
+            )
 
         fallback_tip = (
             "如果你看到此提示，说明浏览器或 CDN 仍缓存了旧版脚本。请按 Ctrl+F5（macOS 按 Cmd+Shift+R）强制刷新页面。"
@@ -106,12 +111,12 @@ def build_index() -> int:
 
         index_entry = {
             "id": art_id,
-            "category": str(data["category"]).strip(),
+            "category": category,
             "tag": str(data.get("tag") or "技术文档").strip(),
             "readTime": str(data.get("readTime") or "5 分钟").strip(),
             "title": str(data["title"]).strip(),
             "summary": str(data["summary"]).strip(),
-            "contentFile": f"./{rel_art}",
+            "contentFile": f"./{encoded_rel_art}",
             "sections": [
                 {
                     "heading": "页面脚本正在更新",
@@ -119,10 +124,18 @@ def build_index() -> int:
                 }
             ],
         }
-        bundles.append((sort_key, index_entry))
+        category_buckets.setdefault(category, []).append((item_sort_key, index_entry))
 
-    bundles.sort(key=lambda item: item[0], reverse=True)
-    merged = list(base_entries) + [item[1] for item in bundles]
+    sorted_categories = sorted(
+        category_buckets.keys(),
+        key=lambda cat: (0 if cat == PRIMARY_CATEGORY else 1, cat),
+    )
+
+    merged: list[dict] = []
+    for cat in sorted_categories:
+        items = category_buckets[cat]
+        items.sort(key=lambda pair: pair[0])
+        merged.extend(pair[1] for pair in items)
 
     OUT_JSON.write_text(
         json.dumps(merged, ensure_ascii=False, indent=2) + "\n",
@@ -130,7 +143,7 @@ def build_index() -> int:
     )
     print(
         f"Built {OUT_JSON.relative_to(ROOT).as_posix()}: "
-        f"{len(base_entries)} base + {len(bundles)} bundle(s), "
+        f"{len(merged)} bundle(s) across {len(sorted_categories)} categor(ies), "
         f"{verified_images} relative image(s) verified."
     )
     return 0

@@ -1,0 +1,38 @@
+{
+  "id": "deploy-guide",
+  "category": "网站使用与说明",
+  "order": 4,
+  "tag": "部署指南",
+  "readTime": "5 分钟",
+  "title": "项目完整部署指南：GitHub Pages + Cloudflare CDN 与 Worker",
+  "summary": "从克隆仓库、本地预览、GitHub Pages 发布、内容目录维护，到 Cloudflare CDN / 安全规则与可选 Worker 接口的完整部署步骤。",
+  "sections": [
+    {
+      "heading": "一、克隆仓库、本地预览与 GitHub Pages 发布",
+      "paragraphs": [
+        "本站为纯静态架构，无需 Node 构建步骤，直接推送到 GitHub 仓库即可通过 GitHub Pages 托管。图文文章采用 Page Bundle 目录结构，按 content/<分类>/<年份>/<月份>/<文章id>/ 存放正文 article.json 与同目录配图。"
+      ],
+      "code": "# 1. 本地预览\npython3 -m http.server 8765 --bind 127.0.0.1\n\n# 2. 新增或删除 content/<分类>/<年份>/<月份>/<文章id>/ 后重建教程索引\npython3 scripts/build_tutorials.py"
+    },
+    {
+      "heading": "二、绑定自定义域名与 Cloudflare CDN / 安全配置",
+      "bullets": [
+        "在域名 DNS 中添加指向 <用户名>.github.io 的 CNAME 记录并开启橙云代理（Proxied），同时在 GitHub Pages 设置中绑定域名并开启 Enforce HTTPS。",
+        "在 SSL/TLS -> Edge Certificates 将最低 TLS 版本设为 TLS 1.2，并在域名注册商处添加 Cloudflare 提供的 DS 记录启用 DNSSEC。",
+        "在 Rules -> Configuration Rules 中针对 GitHub Pages 域名（如 www.cqcet.vip、note.cqcet.vip）单独开启 Full (strict) 严格证书校验。",
+        "在 Rules -> Cache Rules 中对静态站点启用边缘缓存，但注意排除 /api/* 接口路径（表达式示例：(http.host eq \"www.cqcet.vip\") and not starts_with(http.request.uri.path, \"/api/\")）。"
+      ]
+    },
+    {
+      "heading": "三、部署可选 Cloudflare Worker（零密钥泄漏扩展）",
+      "bullets": [
+        "Worker 提供 4 个能力：/api/ip（边缘信息与可选风控，no-store）、/api/ip-geo（服务端代理并缓存中文归属地 600 秒）、/api/myip（纯文本中文 IP 与归属地）、/api/status（按顺序聚合 10 个官方状态并缓存 60 秒）。",
+        "在 Cloudflare Workers 和 Pages 部署 api Worker，粘贴仓库 cloudflare-worker/worker.js 内容并点击 Deploy。",
+        "在域名 Workers Routes 中绑定 www.cqcet.vip/api/* 与 test.cqcet.vip/* 指向该 Worker，并在 DNS 添加占位记录 AAAA test -> 100::（开启橙云代理）。",
+        "若希望 bare curl test.cqcet.vip 直接返回 200（无 301），先在 Redirect Rules 新建自定义表达式 (not ssl) and (http.host ne \"test.cqcet.vip\") 动态 301 至 concat(\"https://\", http.host, http.request.uri.path) 并保留查询字符串，再关闭全局 Always Use HTTPS。",
+        "（推荐）在 Security -> WAF -> Rate limiting rules 使用 Free 计划赠送的 1 条限流规则，对 (http.host eq \"test.cqcet.vip\") or starts_with(http.request.uri.path, \"/api/\") 限制单 IP 每 10 秒不超过 20 次请求。",
+        "（可选）第三方风控密钥（PROXYCHECK_KEY、ABUSEIPDB_KEY、IPINFO_TOKEN）仅以 Worker Secret 形式加密保存，切勿写入前端源码。"
+      ]
+    }
+  ]
+}

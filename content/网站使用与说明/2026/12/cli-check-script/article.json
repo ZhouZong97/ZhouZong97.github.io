@@ -1,0 +1,32 @@
+{
+  "id": "cli-check-script",
+  "category": "网站使用与说明",
+  "order": 3,
+  "tag": "终端工具",
+  "readTime": "3 分钟",
+  "title": "终端一行查 IP（test.cqcet.vip）与地区解锁脚本 check.sh 使用指南",
+  "summary": "同时覆盖免脚本的 curl test.cqcet.vip 中文 IP/归属地查询，以及补充浏览器跨域限制的 check.sh AI 地区解锁检测。",
+  "sections": [
+    {
+      "heading": "一行 curl 直接查当前 IP 与中文归属地",
+      "paragraphs": [
+        "无需安装任何脚本，直接在终端运行 curl test.cqcet.vip 即可返回纯文本中文 IP 与归属地。由于 TCP/IP 单连接只能携带一个源 IP，如需同时查看 IPv4 与 IPv6，可以使用 curl 内置的 -: 参数一次发起两次请求（Windows PowerShell 请将开头的 curl 改为 curl.exe）。"
+      ],
+      "code": "# 默认自动返回当前连接的 IP 与中文归属地\ncurl test.cqcet.vip\n\n# 仅检测 IPv4 / 仅检测 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台同时查看 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4）\ncurl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip"
+    },
+    {
+      "heading": "为什么还需要搭配 check.sh 解锁脚本",
+      "paragraphs": [
+        "纯网页前端只能探测与外部网站的连通性和平均 RTT 延迟，受浏览器安全沙箱限制，无法直接读取 ChatGPT / Claude / Gemini 接口的地域解锁响应头。仓库自带的 check.sh 可以补充这一步真实探测。"
+      ]
+    },
+    {
+      "heading": "check.sh 常用命令参数",
+      "code": "# 一键运行综合检测（自动检测 IPv4 + IPv6 + AI 平台解锁）\nbash <(curl -Ls https://zhouzong97.github.io/check.sh)\n\n# 仅检测 IPv4 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 4\n\n# 仅检测 IPv6 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 6\n\n# 查看帮助\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -h"
+    },
+    {
+      "heading": "在开启代理的终端中测试",
+      "tip": "如果你的代理软件只接管了浏览器而未接管终端，记得先在终端设置 HTTP_PROXY / HTTPS_PROXY 环境变量，或在旁路由/代理分流规则中按需放行 test.cqcet.vip 直连或走代理。"
+    }
+  ]
+}

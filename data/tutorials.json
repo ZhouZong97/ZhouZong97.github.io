@@ -6,35 +6,13 @@
     "readTime": "3 分钟",
     "title": "本网站说明：AI Radar 功能架构与隐私原则",
     "summary": "快速了解本站的手动触发双栈 IP 检测、本地设备与浏览器面板、AI 服务状态监控、AI 导航与终端工具。",
+    "contentFile": "./content/%E7%BD%91%E7%AB%99%E4%BD%BF%E7%94%A8%E4%B8%8E%E8%AF%B4%E6%98%8E/2026/12/site-intro/article.json",
     "sections": [
       {
-        "heading": "本站包含哪些核心模块",
-        "bullets": [
-          "IP 双栈检测：默认不自动获取或展示任何 IP，需手动点击「开始检测所有 IP 信息」触发；顶部提供「隐藏所有 IP / 隐藏境内信息」截图模糊开关；整齐 6 宫格展示 AI 环境评分、海外主力 IPv4/IPv6、境内直连 IPv4/IPv6、浏览器环境与 WebRTC 多地址探测（已过滤 0.0.0.0 / :: 占位符）及 Cloudflare 边缘风控信息。",
-          "设备与浏览器（仅本地读取）：页面打开即可读取操作系统、浏览器、语言、本地时区、屏幕分辨率、网络类型，以及在线 / 安全上下文 / Cookie / 请勿追踪状态，不发起任何网络或 IP 探测。",
-          "多源测速、DNS 泄露与深度入口：内置 2 个中国源（樱花落、DDNSPod）+ 2 个美国/海外源（Cloudflare、ident.me）各自并发测 IPv4 与 IPv6 归属地及耗时；附带随机子域名 DNS 泄露检测、全中文终端汇总视图（可一键复制），以及 Scamalytics / BGP Toolkit / Whoer / Ping0.cc 四个第三方深度检测入口。",
-          "状态监控：按 OpenAI → Claude → Gemini → Grok → Muse → GitHub → Cloudflare → Qwen → DeepSeek → Kimi 顺序展示官方服务状态与 24 小时 / 60 分钟时间轴；右侧按「中国大陆（境内）/ 海外（境外）」分组对每个目标（含 Muse）连续采样 3 次计算平均 RTT，两侧均支持实时搜索过滤。",
-          "AI 导航：收录 28 个国内外常用 AI 对话、编程、音视频、API 控制台与网络诊断网站（含 Muse），支持关键词搜索与「国内直连 / 需海外网络」筛选。",
-          "终端脚本：支持一行 curl test.cqcet.vip 返回纯文本中文 IP 与归属地（含跨平台双栈命令），同时提供轻量 Bash 脚本 check.sh 检测真实 AI 地区解锁。"
-        ]
-      },
-      {
-        "heading": "为什么 Muse / DeepSeek / Qwen 没有历史时间轴",
-        "bullets": [
-          "Muse（muse.ai）：Meta 暂未开放独立的公开 Statuspage JSON，Worker 仅探活首页实时可达性。",
-          "DeepSeek（status.deepseek.com）：状态页托管在 Flashduty 上，未开放免鉴权的公共 JSON 历史事件接口，仅提供官网直达链接。",
-          "Qwen（status.aliyun.com）：阿里云状态接口不支持浏览器跨域，且从 Cloudflare 海外边缘节点请求易超时或受限，超过 4.8 秒会自动降级为官网直达。"
-        ]
-      },
-      {
-        "heading": "主题切换与界面特性",
+        "heading": "页面脚本正在更新",
         "paragraphs": [
-          "顶部右上角提供「自动 / 浅色 / 黑夜」切换按钮。在自动模式下，页面会根据浏览器本地时间（06:00 - 18:59 浅色，19:00 - 05:59 黑夜）自动切换主题；你也可以随时手动锁定自己喜欢的主题。"
+          "如果你看到此提示，说明浏览器或 CDN 仍缓存了旧版脚本。请按 Ctrl+F5（macOS 按 Cmd+Shift+R）强制刷新页面。"
         ]
-      },
-      {
-        "heading": "隐私与数据安全声明",
-        "tip": "本站默认不会在打开页面时自动请求或暴露任何 IP 地址；「设备与浏览器」面板完全在本地读取。点击开始检测后，所有 IP、WebRTC、DNS 泄露与延迟探测均由浏览器直接向公开接口或同域 Cloudflare Worker 发起，不存储、不追踪个人隐私数据。"
       }
     ]
   },
@@ -45,40 +23,13 @@
     "readTime": "6 分钟",
     "title": "AI 网络与环境自查指南：IPv6 泄漏、IP 质量与浏览器一致性",
     "summary": "一篇搞定双栈 IPv6 直连泄漏排查、住宅 vs 机房 IP 纯净度判断，以及设备、时区、语言、DNS 泄露与 WebRTC 一致性自查。",
+    "contentFile": "./content/%E7%BD%91%E7%AB%99%E4%BD%BF%E7%94%A8%E4%B8%8E%E8%AF%B4%E6%98%8E/2026/12/network-env-guide/article.json",
     "sections": [
       {
-        "heading": "一、IPv6 直连泄漏排查（为什么 IPv4 走了代理还是被拦截）",
+        "heading": "页面脚本正在更新",
         "paragraphs": [
-          "很多宽带默认开启了 IPv6，但本地代理客户端或节点只转发了 IPv4 流量（或分流规则未接管 IPv6）。访问同时支持 A 与 AAAA 记录的站点（如 Cloudflare 托管的 Claude、ChatGPT 等）时，浏览器 Happy Eyeballs 机制往往优先走 IPv6 直连，导致目标站看到国内地址而提示地区不受支持。"
-        ],
-        "bullets": [
-          "先在本站查看 IPv6 卡片：若提示与 IPv4 地区不一致，说明存在双栈分流差异。",
-          "彻底接管：在代理工具中开启 IPv6 代理/接管，或切换至支持原生 IPv6 出口的节点。",
-          "屏蔽降级：若节点不支持 IPv6，可在系统网络设置或代理分流规则中关闭 IPv6。"
-        ],
-        "code": "# 单独测试 IPv4 或 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台一行同时查看 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4）\ncurl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip"
-      },
-      {
-        "heading": "二、住宅 IP vs 机房 IDC IP 与纯净度判断",
-        "bullets": [
-          "住宅 IP（Residential / ISP）：由当地宽带运营商分配给家庭用户的地址，风控信任度较高，较少弹人机验证。",
-          "机房 IP（Hosting / IDC）：由云厂商（如 AWS、GCP、DigitalOcean、Vultr、RackNerd）数据中心批量分配。由于共享代理与自动化流量较多，更容易触发高风控校验。",
-          "广播 IP 与原生 IP：原生 IP 注册国与物理位置一致；广播 IP 是将别国号段宣告到当前机房，部分严格站点仍会按注册地识别。"
-        ],
-        "paragraphs": [
-          "在 IP 诊断卡片中重点关注「网络类型」与「ASN / 运营商」，也可以直接使用页面底部的第三方深度检测快捷入口（Scamalytics、BGP Toolkit、Whoer、Ping0.cc，支持切换 IPv4 / IPv6）核查欺诈风险分、ASN 路由前缀与原生/广播属性。"
-        ],
-        "tip": "比起频繁切换几十个国家节点，长期固定使用 1–2 个稳定的原生地区节点，账号安全性通常更高。"
-      },
-      {
-        "heading": "三、浏览器环境、DNS 泄露与 WebRTC 一致性自查",
-        "bullets": [
-          "设备与浏览器（仅本地读取）：核对操作系统、浏览器、首选语言、本地时区、屏幕与网络状态，以及安全上下文 / Cookie / 请勿追踪标志。",
-          "系统/浏览器时区（TimeZone）：当出口在海外而浏览器上报 Asia/Shanghai 时，容易被风控模型识别为代理特征。",
-          "DNS 泄露检测：使用随机子域名并发探测 DNS 解析出口；若主力出口在海外但解析节点落在国内，说明代理未完全接管 DNS。",
-          "WebRTC 多地址暴露：STUN 探测可能返回真实 IPv4 / IPv6 或内网地址。本站已自动过滤浏览器隐私脱敏生成的 0.0.0.0 与 :: 未指定占位符，避免误报 WebRTC 泄露。"
-        ],
-        "code": "# 建议：为常用 AI 账号创建独立浏览器 Profile，并保持时区、语言与 DNS 出口一致"
+          "如果你看到此提示，说明浏览器或 CDN 仍缓存了旧版脚本。请按 Ctrl+F5（macOS 按 Cmd+Shift+R）强制刷新页面。"
+        ]
       }
     ]
   },
@@ -89,27 +40,13 @@
     "readTime": "3 分钟",
     "title": "终端一行查 IP（test.cqcet.vip）与地区解锁脚本 check.sh 使用指南",
     "summary": "同时覆盖免脚本的 curl test.cqcet.vip 中文 IP/归属地查询，以及补充浏览器跨域限制的 check.sh AI 地区解锁检测。",
+    "contentFile": "./content/%E7%BD%91%E7%AB%99%E4%BD%BF%E7%94%A8%E4%B8%8E%E8%AF%B4%E6%98%8E/2026/12/cli-check-script/article.json",
     "sections": [
       {
-        "heading": "一行 curl 直接查当前 IP 与中文归属地",
+        "heading": "页面脚本正在更新",
         "paragraphs": [
-          "无需安装任何脚本，直接在终端运行 curl test.cqcet.vip 即可返回纯文本中文 IP 与归属地。由于 TCP/IP 单连接只能携带一个源 IP，如需同时查看 IPv4 与 IPv6，可以使用 curl 内置的 -: 参数一次发起两次请求（Windows PowerShell 请将开头的 curl 改为 curl.exe）。"
-        ],
-        "code": "# 默认自动返回当前连接的 IP 与中文归属地\ncurl test.cqcet.vip\n\n# 仅检测 IPv4 / 仅检测 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台同时查看 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4）\ncurl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip"
-      },
-      {
-        "heading": "为什么还需要搭配 check.sh 解锁脚本",
-        "paragraphs": [
-          "纯网页前端只能探测与外部网站的连通性和平均 RTT 延迟，受浏览器安全沙箱限制，无法直接读取 ChatGPT / Claude / Gemini 接口的地域解锁响应头。仓库自带的 check.sh 可以补充这一步真实探测。"
+          "如果你看到此提示，说明浏览器或 CDN 仍缓存了旧版脚本。请按 Ctrl+F5（macOS 按 Cmd+Shift+R）强制刷新页面。"
         ]
-      },
-      {
-        "heading": "check.sh 常用命令参数",
-        "code": "# 一键运行综合检测（自动检测 IPv4 + IPv6 + AI 平台解锁）\nbash <(curl -Ls https://zhouzong97.github.io/check.sh)\n\n# 仅检测 IPv4 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 4\n\n# 仅检测 IPv6 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 6\n\n# 查看帮助\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -h"
-      },
-      {
-        "heading": "在开启代理的终端中测试",
-        "tip": "如果你的代理软件只接管了浏览器而未接管终端，记得先在终端设置 HTTP_PROXY / HTTPS_PROXY 环境变量，或在旁路由/代理分流规则中按需放行 test.cqcet.vip 直连或走代理。"
       }
     ]
   },
@@ -120,32 +57,12 @@
     "readTime": "5 分钟",
     "title": "项目完整部署指南：GitHub Pages + Cloudflare CDN 与 Worker",
     "summary": "从克隆仓库、本地预览、GitHub Pages 发布、内容目录维护，到 Cloudflare CDN / 安全规则与可选 Worker 接口的完整部署步骤。",
+    "contentFile": "./content/%E7%BD%91%E7%AB%99%E4%BD%BF%E7%94%A8%E4%B8%8E%E8%AF%B4%E6%98%8E/2026/12/deploy-guide/article.json",
     "sections": [
       {
-        "heading": "一、克隆仓库、本地预览与 GitHub Pages 发布",
+        "heading": "页面脚本正在更新",
         "paragraphs": [
-          "本站为纯静态架构，无需 Node 构建步骤，直接推送到 GitHub 仓库即可通过 GitHub Pages 托管。图文文章采用 Page Bundle 目录结构，按 content/<年份>/<月份>/<文章id>/ 存放正文 article.json 与同目录配图。"
-        ],
-        "code": "# 1. 本地预览\npython3 -m http.server 8765 --bind 127.0.0.1\n\n# 2. 新增或删除 content/<年份>/<月份>/<文章id>/ 后重建教程索引\npython3 scripts/build_tutorials.py"
-      },
-      {
-        "heading": "二、绑定自定义域名与 Cloudflare CDN / 安全配置",
-        "bullets": [
-          "在域名 DNS 中添加指向 <用户名>.github.io 的 CNAME 记录并开启橙云代理（Proxied），同时在 GitHub Pages 设置中绑定域名并开启 Enforce HTTPS。",
-          "在 SSL/TLS -> Edge Certificates 将最低 TLS 版本设为 TLS 1.2，并在域名注册商处添加 Cloudflare 提供的 DS 记录启用 DNSSEC。",
-          "在 Rules -> Configuration Rules 中针对 GitHub Pages 域名（如 www.cqcet.vip、note.cqcet.vip）单独开启 Full (strict) 严格证书校验。",
-          "在 Rules -> Cache Rules 中对静态站点启用边缘缓存，但注意排除 /api/* 接口路径（表达式示例：(http.host eq \"www.cqcet.vip\") and not starts_with(http.request.uri.path, \"/api/\")）。"
-        ]
-      },
-      {
-        "heading": "三、部署可选 Cloudflare Worker（零密钥泄漏扩展）",
-        "bullets": [
-          "Worker 提供 4 个能力：/api/ip（边缘信息与可选风控，no-store）、/api/ip-geo（服务端代理并缓存中文归属地 600 秒）、/api/myip（纯文本中文 IP 与归属地）、/api/status（按顺序聚合 10 个官方状态并缓存 60 秒）。",
-          "在 Cloudflare Workers 和 Pages 部署 api Worker，粘贴仓库 cloudflare-worker/worker.js 内容并点击 Deploy。",
-          "在域名 Workers Routes 中绑定 www.cqcet.vip/api/* 与 test.cqcet.vip/* 指向该 Worker，并在 DNS 添加占位记录 AAAA test -> 100::（开启橙云代理）。",
-          "若希望 bare curl test.cqcet.vip 直接返回 200（无 301），先在 Redirect Rules 新建自定义表达式 (not ssl) and (http.host ne \"test.cqcet.vip\") 动态 301 至 concat(\"https://\", http.host, http.request.uri.path) 并保留查询字符串，再关闭全局 Always Use HTTPS。",
-          "（推荐）在 Security -> WAF -> Rate limiting rules 使用 Free 计划赠送的 1 条限流规则，对 (http.host eq \"test.cqcet.vip\") or starts_with(http.request.uri.path, \"/api/\") 限制单 IP 每 10 秒不超过 20 次请求。",
-          "（可选）第三方风控密钥（PROXYCHECK_KEY、ABUSEIPDB_KEY、IPINFO_TOKEN）仅以 Worker Secret 形式加密保存，切勿写入前端源码。"
+          "如果你看到此提示，说明浏览器或 CDN 仍缓存了旧版脚本。请按 Ctrl+F5（macOS 按 Cmd+Shift+R）强制刷新页面。"
         ]
       }
     ]
@@ -157,7 +74,7 @@
     "readTime": "12 分钟",
     "title": "Agent 的正常历史对话，也能成为攻击武器",
     "summary": "ContextLure 并不是一种完全脱离传统间接提示注入体系的新型攻击。它真正有价值的地方，在于揭示了 Agent 长期记忆和个性化能力所带来的另一类安全风险。",
-    "contentFile": "./content/2026/12/contextlure/article.json",
+    "contentFile": "./content/AI%E5%AE%89%E5%85%A8/2026/12/contextlure/article.json",
     "sections": [
       {
         "heading": "页面脚本正在更新",
