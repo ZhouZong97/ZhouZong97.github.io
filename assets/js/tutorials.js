@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261224e";
+import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261225a";
 
 let tutorialsData = [];
 let activeTutorialId = "";

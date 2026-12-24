@@ -7,15 +7,15 @@ import {
   runDnsLeakCheck,
   runIpDiagnostics,
   runMultiSourceIpChecks,
-} from "./ip-check.js?v=20261224e";
+} from "./ip-check.js?v=20261225a";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261224e";
-import { initAiNavigation } from "./nav.js?v=20261224e";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224e";
+} from "./ai-status.js?v=20261225a";
+import { initAiNavigation } from "./nav.js?v=20261225a";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261225a";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",

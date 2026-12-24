@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224e";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261225a";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -706,22 +706,13 @@ function detectOsInfo() {
 
   if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return "iPadOS";
   if (/iPhone|iPod/i.test(ua)) return "iOS";
-  if (/Android/i.test(ua)) {
-    const m = ua.match(/Android\s+([\d.]+)/i);
-    return m ? `Android ${m[1]}` : "Android";
-  }
+  if (/Android/i.test(ua)) return "Android";
   if (/Windows/i.test(ua) || /Win/i.test(platform)) {
     if (/Windows NT 10\.0/i.test(ua)) return "Windows 10/11";
-    if (/Windows NT 6\.3/i.test(ua)) return "Windows 8.1";
-    if (/Windows NT 6\.1/i.test(ua)) return "Windows 7";
     return "Windows";
   }
   if (/CrOS/i.test(ua)) return "ChromeOS";
-  if (/Mac OS X|macOS/i.test(ua) || /Mac/i.test(platform)) {
-    const m = ua.match(/Mac OS X\s+([\d_]+)/i);
-    const ver = m ? m[1].replace(/_/g, ".") : "";
-    return ver ? `macOS ${ver}` : "macOS";
-  }
+  if (/Mac OS X|macOS/i.test(ua) || /Mac/i.test(platform)) return "macOS";
   if (/Linux/i.test(ua) || /Linux/i.test(platform)) return "Linux";
   return platform || "未知系统";
 }
@@ -729,64 +720,77 @@ function detectOsInfo() {
 function detectBrowserInfo() {
   const brands = navigator.userAgentData?.brands;
   if (Array.isArray(brands) && brands.length > 0) {
-    const preferred = brands.find(
-      (b) =>
-        b?.brand &&
-        !/not.?a.?brand|chromium/i.test(b.brand)
-    );
+    const preferred = brands.find((b) => b?.brand && !/not.?a.?brand|chromium/i.test(b.brand));
     const fallback = brands.find((b) => b?.brand && /chromium/i.test(b.brand));
     const chosen = preferred || fallback;
     if (chosen) {
-      const name = chosen.brand.replace(/^Google\s+/i, "").replace(/^Microsoft\s+/i, "");
-      return chosen.version ? `${name} ${chosen.version}` : name;
+      return chosen.brand;
     }
   }
 
   const ua = navigator.userAgent || "";
   const matchers = [
-    [/EdgA?\/([\d.]+)/, "Edge"],
-    [/OPR\/([\d.]+)/, "Opera"],
-    [/Firefox\/([\d.]+)/, "Firefox"],
-    [/Chrome\/([\d.]+)/, "Chrome"],
-    [/Version\/([\d.]+).*Safari\//, "Safari"],
+    [/EdgA?\//, "Microsoft Edge"],
+    [/OPR\//, "Opera"],
+    [/Firefox\//, "Firefox"],
+    [/Chrome\//, "Google Chrome"],
+    [/Safari\//, "Safari"],
   ];
   for (const [re, label] of matchers) {
-    const m = ua.match(re);
-    if (m) return `${label} ${m[1].split(".")[0]}`;
+    if (re.test(ua)) return label;
   }
   return "未知浏览器";
+}
+
+function setFlagDot(dotId, level) {
+  const dot = document.getElementById(dotId);
+  if (!dot) return;
+  dot.className = `dev-flag-dot dot-${level}`;
 }
 
 export function initDeviceBrowserInfo() {
   const os = detectOsInfo();
   const browser = detectBrowserInfo();
   const dpr = window.devicePixelRatio ? Number(window.devicePixelRatio.toFixed(2)) : 1;
-  const screenText = `${window.screen?.width || "?"} × ${window.screen?.height || "?"} @ ${dpr}x（视口 ${window.innerWidth} × ${window.innerHeight}）`;
-  const cores = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} 核` : "未知核心";
-  const mem = navigator.deviceMemory ? `${navigator.deviceMemory} GB 内存` : "内存未知";
-  const touch = navigator.maxTouchPoints > 0 ? "支持触控" : "桌面非触控";
-  const hardwareText = `${cores} · ${mem} · ${touch}`;
-
-  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  const netCaps = [
-    conn?.effectiveType ? `网络 ${String(conn.effectiveType).toUpperCase()}` : "",
-    navigator.cookieEnabled ? "Cookie 已启用" : "Cookie 已禁用",
-    navigator.onLine ? "在线" : "离线",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
+  const screenText = `${window.screen?.width || "?"} × ${window.screen?.height || "?"} · ${dpr}x`;
+  const primaryLang = navigator.language || "zh-CN";
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "未知";
   const langs =
     Array.isArray(navigator.languages) && navigator.languages.length
       ? navigator.languages.slice(0, 3).join(", ")
-      : navigator.language || "未知";
+      : primaryLang;
 
-  setText("env-os", os);
-  setText("env-browser", browser);
-  setText("env-screen", screenText);
-  setText("env-hardware", hardwareText);
-  setText("env-net-caps", netCaps || "--");
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  let networkText = "浏览器未暴露";
+  if (conn?.effectiveType) {
+    const eff = String(conn.effectiveType).toUpperCase();
+    const down = typeof conn.downlink === "number" && conn.downlink > 0 ? ` · ${conn.downlink} Mbps` : "";
+    networkText = `${eff}${down}`;
+  }
+
+  setText("dev-os", os);
+  setText("dev-browser", browser);
+  setText("dev-lang", primaryLang);
+  setText("dev-tz", tz);
+  setText("dev-screen", screenText);
+  setText("dev-network", networkText);
+
+  const isOnline = navigator.onLine !== false;
+  setFlagDot("dev-dot-online", isOnline ? "ok" : "bad");
+  setText("dev-flag-online", `在线: ${isOnline ? "是" : "否"}`);
+
+  const isSecure = Boolean(window.isSecureContext);
+  setFlagDot("dev-dot-secure", isSecure ? "ok" : "warn");
+  setText("dev-flag-secure", `安全上下文: ${isSecure ? "是" : "否"}`);
+
+  const hasCookie = Boolean(navigator.cookieEnabled);
+  setFlagDot("dev-dot-cookie", hasCookie ? "ok" : "warn");
+  setText("dev-flag-cookie", `Cookie: ${hasCookie ? "是" : "否"}`);
+
+  const dntOn = navigator.doNotTrack === "1" || window.doNotTrack === "1";
+  setFlagDot("dev-dot-dnt", dntOn ? "ok" : "warn");
+  setText("dev-flag-dnt", `请勿追踪: ${dntOn ? "已开启" : "未开启"}`);
+
   setText("env-tz", tz);
   setText("env-lang", langs);
   if (!hasRunIpDiagnostics) {
@@ -1074,10 +1078,10 @@ async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
 }
 
 async function runSameOriginEdgeCheck(currentRunId) {
-  const card = document.getElementById("worker-deep-card");
-  const grid = document.getElementById("sub-diag-grid");
   const bodyEl = document.getElementById("cf-deep-body");
-  if (!card || !grid || !bodyEl) return;
+  if (!bodyEl) return;
+
+  setBadge("cf-status-badge", "检测中", "neutral");
 
   try {
     const data = await fetchJsonWithTimeout(SAME_ORIGIN_API.IP, 2500);
@@ -1086,8 +1090,6 @@ async function runSameOriginEdgeCheck(currentRunId) {
       throw new Error("Invalid edge response");
     }
 
-    card.classList.remove("hidden");
-    grid.classList.add("has-cf");
     setBadge("cf-status-badge", data.colo ? `CF · ${data.colo}` : "已连接", "ok");
 
     const riskRows = [];
@@ -1128,9 +1130,15 @@ async function runSameOriginEdgeCheck(currentRunId) {
     `;
   } catch {
     if (currentRunId !== ipRunId) return;
-    card.classList.add("hidden");
-    grid.classList.remove("has-cf");
-    bodyEl.innerHTML = "";
+    setBadge("cf-status-badge", "不可用", "neutral");
+    bodyEl.innerHTML = `
+      <dl class="kv-list" style="width:100%">
+        <div><dt>边缘节点 / Colo</dt><dd class="mono">不可用</dd></div>
+        <div><dt>边缘观测 IP</dt><dd class="mono">--</dd></div>
+        <div><dt>ASN / 组织</dt><dd class="mono">--</dd></div>
+        <div><dt>TLS / HTTP</dt><dd class="mono">--</dd></div>
+      </dl>
+    `;
   }
 }
 
@@ -1159,6 +1167,7 @@ function updateDeepLinks() {
   const scamEl = document.getElementById("deep-link-scamalytics");
   const bgpEl = document.getElementById("deep-link-bgp");
   const whoerEl = document.getElementById("deep-link-whoer");
+  const ping0El = document.getElementById("deep-link-ping0");
 
   const v4Ip = latestExitState.v4?.ip || "";
   const v6Ip = latestExitState.v6?.ip || "";
@@ -1193,6 +1202,11 @@ function updateDeepLinks() {
   }
   if (whoerEl) {
     whoerEl.href = "https://whoer.net/zh";
+  }
+  if (ping0El) {
+    ping0El.href = targetIp
+      ? `https://ping0.cc/ip/${encodeURIComponent(targetIp)}`
+      : "https://ping0.cc/";
   }
 }
 
@@ -1624,19 +1638,6 @@ function renderMultiSourceList() {
     });
   });
 
-  if (loadingCount > 0) {
-    setBadge("multi-source-badge", "测速中", "neutral");
-  } else if (usV4Ips.length === 0) {
-    setBadge("multi-source-badge", "海外源不可达", "warn");
-  } else {
-    const distinct = new Set(usV4Ips);
-    if (distinct.size === 1) {
-      setBadge("multi-source-badge", "美国源 IPv4 一致", "ok");
-    } else {
-      setBadge("multi-source-badge", `美国源多出口分流 (${distinct.size} 个 IP)`, "warn");
-    }
-  }
-
   renderIpGeoTerminalSummary();
 }
 
@@ -1817,6 +1818,7 @@ export async function runIpDiagnostics() {
   setBadge("v6-status-badge", "探测中", "neutral");
   setBadge("cn-status-badge", "探测中", "neutral");
   setBadge("env-status-badge", "检测中", "neutral");
+  setBadge("cf-status-badge", "检测中", "neutral");
   setBadge("score-badge", "计算中", "neutral");
   setBadge("ip-summary-badge", "采集中", "neutral");
   setText("v4-ip", "正在检测...");
