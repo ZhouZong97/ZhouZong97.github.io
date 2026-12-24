@@ -459,14 +459,15 @@
 
       <div class="card cli-card cli-card-spaced">
         <div class="cli-info">
-          <h3>一行 curl 直接返回当前 IP 与中文归属地（类似 myip.ipip.net）</h3>
+          <h3>一行 curl test.cqcet.vip 返回当前 IP 与中文归属地（类似 curl myip.ipip.net）</h3>
           <p>
-            无需安装任何脚本、无需额外参数，直接在终端运行 <code>curl</code> 即可返回纯文本中文 IP 与归属地。
+            无需安装任何脚本、无需额外参数，直接在终端运行 <code>curl test.cqcet.vip</code> 即可返回纯文本中文 IP 与归属地。
           </p>
           <div class="cli-mode-tabs" id="cli-myip-tabs">
-            <button type="button" class="filter-pill active" data-cmd="curl https://www.cqcet.vip/api/myip">默认自动</button>
-            <button type="button" class="filter-pill" data-cmd="curl -4 https://www.cqcet.vip/api/myip">仅 IPv4 (-4)</button>
-            <button type="button" class="filter-pill" data-cmd="curl -6 https://www.cqcet.vip/api/myip">仅 IPv6 (-6)</button>
+            <button type="button" class="filter-pill active" data-cmd="curl test.cqcet.vip">默认自动</button>
+            <button type="button" class="filter-pill" data-cmd="curl -4 test.cqcet.vip">仅 IPv4 (-4)</button>
+            <button type="button" class="filter-pill" data-cmd="curl -6 test.cqcet.vip">仅 IPv6 (-6)</button>
+            <button type="button" class="filter-pill" data-cmd="curl https://test.cqcet.vip">HTTPS 模式</button>
           </div>
         </div>
         <div class="cli-terminal">
@@ -477,7 +478,7 @@
             <span class="t-title mono">curl / plain text</span>
             <button id="copy-cli-myip-btn" type="button" class="copy-mini-btn">复制命令</button>
           </div>
-          <pre class="terminal-code"><code id="cli-myip-code">curl https://www.cqcet.vip/api/myip</code></pre>
+          <pre class="terminal-code"><code id="cli-myip-code">curl test.cqcet.vip</code></pre>
           <div class="cli-sample-output mono"># 示例输出：当前 IP：180.158.156.228  来自于：中国 上海  中国电信</div>
         </div>
       </div>

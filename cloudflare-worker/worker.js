@@ -5,6 +5,7 @@
  *   GET /api/ip      -> Requesting client CF telemetry + optional risk DB enrichment
  *   GET /api/ip-geo  -> Cached HTTPS proxy for ip-api.com (avoids Mixed Content on HTTPS)
  *   GET /api/myip    -> Plain-text Chinese IP + geolocation (curl https://www.cqcet.vip/api/myip)
+ *   GET https?://test.cqcet.vip/ -> Plain-text Chinese IP + geolocation (curl test.cqcet.vip)
  *   GET /api/status  -> Cached official status aggregation in exact order:
  *                       OpenAI -> Claude -> Gemini -> Grok -> Muse -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
  *
@@ -554,6 +555,15 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (url.hostname.toLowerCase() === "test.cqcet.vip") {
+      if (url.pathname === "/json") {
+        return handleIp(request, env);
+      }
+      if (url.pathname === "/health") {
+        return jsonResponse(request, { ok: true, colo: request.cf?.colo || "unknown" });
+      }
+      return handleMyIp(request, ctx);
+    }
     if (url.pathname === "/health") {
       return jsonResponse(request, { ok: true, colo: request.cf?.colo || "unknown" });
     }
