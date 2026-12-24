@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# AI Radar & Dual-Stack IP Unlock Checker
-# Inspired by RegionRestrictionCheck (portable bash + curl, no root required)
+# AI Radar & Dual-Stack IP Unlock Checker (portable bash + curl, no root required)
 
 set -u
 
@@ -70,6 +69,16 @@ is_restricted_cc() {
   esac
 }
 
+is_real_ipv6_remote() {
+  local rip="$1"
+  [ -n "$rip" ] || return 1
+  case "$rip" in
+    ::[fF][fF][fF][fF]:*) return 1 ;;
+    *:*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 check_ip_info() {
   local family="$1"
   local url="https://v${family}.ident.me/json"
@@ -107,19 +116,37 @@ check_ai_service() {
   local name="$2"
   local url="$3"
   local match_block="$4"
+  local geo_sensitive="${5:-0}"
 
-  local resp code body
-  resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -w "\nHTTP_CODE:%{http_code}" "$url" 2>/dev/null || true)
+  local resp code remote_ip body stack_cc
+  resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -w "\nHTTP_CODE:%{http_code}\nREMOTE_IP:%{remote_ip}" "$url" 2>/dev/null || true)
   code=$(printf '%s\n' "$resp" | sed -n 's/^HTTP_CODE://p' | tail -n 1)
-  body=$(printf '%s\n' "$resp" | sed '$d')
+  remote_ip=$(printf '%s\n' "$resp" | sed -n 's/^REMOTE_IP://p' | tail -n 1)
+  body=$(printf '%s\n' "$resp" | sed -e '/^HTTP_CODE:/d' -e '/^REMOTE_IP:/d')
 
   if [ -z "$code" ] || [ "$code" = "000" ]; then
-    printf "  %-14s: %b连接失败 / 超时%b\n" "$name" "$C_RED" "$C_RESET"
+    printf "  %-14s: %b不可达 / 连接超时%b\n" "$name" "$C_RED" "$C_RESET"
+    return
+  fi
+
+  if [ "$family" = "6" ] && ! is_real_ipv6_remote "$remote_ip"; then
+    printf "  %-14s: %b不可用（无 IPv6 解析 / 已回退 IPv4: %s）%b\n" "$name" "$C_RED" "${remote_ip:-unknown}" "$C_RESET"
     return
   fi
 
   if [ -n "$match_block" ] && printf '%s' "$body" | grep -qiE "$match_block"; then
     printf "  %-14s: %b不支持当前地区 (HTTP %s)%b\n" "$name" "$C_RED" "$code" "$C_RESET"
+    return
+  fi
+
+  if [ "$family" = "6" ]; then
+    stack_cc="$IP6_CC"
+  else
+    stack_cc="$IP4_CC"
+  fi
+
+  if [ "$geo_sensitive" = "1" ] && is_restricted_cc "$stack_cc"; then
+    printf "  %-14s: %b不支持当前地区（出口 %s，HTTP %s）%b\n" "$name" "$C_RED" "$stack_cc" "$code" "$C_RESET"
     return
   fi
 
@@ -139,14 +166,15 @@ check_ai_service() {
 run_ai_suite() {
   local family="$1"
   printf "\n%b[AI 平台连通性探测 - IPv%s]%b\n" "$C_BOLD" "$family" "$C_RESET"
-  check_ai_service "$family" "ChatGPT" "https://chatgpt.com/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)"
-  check_ai_service "$family" "Gemini" "https://gemini.google.com/" "unsupported|not available in your country"
-  check_ai_service "$family" "Claude" "https://claude.ai/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)"
-  check_ai_service "$family" "Grok" "https://grok.com/" "unsupported|not available in your country"
-  check_ai_service "$family" "GitHub" "https://github.com/" ""
-  check_ai_service "$family" "Qwen" "https://chat.qwen.ai/" ""
-  check_ai_service "$family" "DeepSeek" "https://chat.deepseek.com/" ""
-  check_ai_service "$family" "Kimi" "https://kimi.moonshot.cn/" ""
+  check_ai_service "$family" "ChatGPT" "https://chatgpt.com/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
+  check_ai_service "$family" "Gemini" "https://gemini.google.com/" "unsupported|not available in your country" 1
+  check_ai_service "$family" "Claude" "https://claude.ai/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
+  check_ai_service "$family" "Grok" "https://grok.com/" "unsupported|not available in your country" 1
+  check_ai_service "$family" "Muse" "https://muse.ai/" "unsupported|not available in your country" 1
+  check_ai_service "$family" "GitHub" "https://github.com/" "" 0
+  check_ai_service "$family" "Qwen" "https://chat.qwen.ai/" "" 0
+  check_ai_service "$family" "DeepSeek" "https://chat.deepseek.com/" "" 0
+  check_ai_service "$family" "Kimi" "https://kimi.moonshot.cn/" "" 0
 }
 
 printf "%b================================================%b\n" "$C_CYAN" "$C_RESET"
@@ -178,6 +206,9 @@ if [ "$HAS_V4" -eq 0 ]; then
 fi
 
 if [ "$HAS_V6" -eq 0 ]; then
+  if is_restricted_cc "$IP6_CC"; then
+    printf "\n%b[提示] IPv6 出口地区 (%s) 属于主流海外 AI 受限地区。%b\n" "$C_YELLOW" "$IP6_CC" "$C_RESET"
+  fi
   run_ai_suite 6
 fi
 

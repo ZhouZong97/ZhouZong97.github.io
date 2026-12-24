@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency tutorial index builder for Page Bundles under content/<YYYY>/<slug>/."""
+"""Zero-dependency tutorial index builder for Page Bundles under content/<YYYY>/<MM>/<slug>/."""
 
 from __future__ import annotations
 
@@ -46,14 +46,15 @@ def build_index() -> int:
             return 1
         seen_ids.add(eid)
 
-    bundle_files = sorted(CONTENT_DIR.glob("*/*/article.json")) if CONTENT_DIR.is_dir() else []
-    bundles: list[tuple[tuple[str, str, str], dict]] = []
+    bundle_files = sorted(CONTENT_DIR.glob("*/*/*/article.json")) if CONTENT_DIR.is_dir() else []
+    bundles: list[tuple[tuple[str, str, str, str], dict]] = []
     verified_images = 0
 
     for art_path in bundle_files:
         rel_art = art_path.relative_to(ROOT).as_posix()
         bundle_dir = art_path.parent
-        year_dir = bundle_dir.parent.name
+        month_dir = bundle_dir.parent.name
+        year_dir = bundle_dir.parent.parent.name
         slug_dir = bundle_dir.name
 
         data = load_json(art_path)
@@ -93,7 +94,7 @@ def build_index() -> int:
                 verified_images += 1
 
         published_at = str(data.get("publishedAt") or "").strip()
-        sort_key = (published_at or year_dir, year_dir, art_id)
+        sort_key = (published_at or f"{year_dir}-{month_dir}", year_dir, month_dir, art_id)
 
         fallback_tip = (
             "如果你看到此提示，说明浏览器或 CDN 仍缓存了旧版脚本。请按 Ctrl+F5（macOS 按 Cmd+Shift+R）强制刷新页面。"

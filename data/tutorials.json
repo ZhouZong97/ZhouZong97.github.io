@@ -124,9 +124,9 @@
       {
         "heading": "一、克隆仓库、本地预览与 GitHub Pages 发布",
         "paragraphs": [
-          "本站为纯静态架构，无需 Node 构建步骤，直接推送到 GitHub 仓库即可通过 GitHub Pages 托管。图文文章采用 Page Bundle 目录结构，按 content/<年份>/<文章id>/ 存放正文 article.json 与同目录配图。"
+          "本站为纯静态架构，无需 Node 构建步骤，直接推送到 GitHub 仓库即可通过 GitHub Pages 托管。图文文章采用 Page Bundle 目录结构，按 content/<年份>/<月份>/<文章id>/ 存放正文 article.json 与同目录配图。"
         ],
-        "code": "# 1. 本地预览\npython3 -m http.server 8765 --bind 127.0.0.1\n\n# 2. 新增或删除 content/<年份>/<文章id>/ 后重建教程索引\npython3 scripts/build_tutorials.py"
+        "code": "# 1. 本地预览\npython3 -m http.server 8765 --bind 127.0.0.1\n\n# 2. 新增或删除 content/<年份>/<月份>/<文章id>/ 后重建教程索引\npython3 scripts/build_tutorials.py"
       },
       {
         "heading": "二、绑定自定义域名与 Cloudflare CDN / 安全配置",
@@ -157,7 +157,7 @@
     "readTime": "12 分钟",
     "title": "Agent 的正常历史对话，也能成为攻击武器",
     "summary": "ContextLure 并不是一种完全脱离传统间接提示注入体系的新型攻击。它真正有价值的地方，在于揭示了 Agent 长期记忆和个性化能力所带来的另一类安全风险。",
-    "contentFile": "./content/2026/contextlure/article.json",
+    "contentFile": "./content/2026/12/contextlure/article.json",
     "sections": [
       {
         "heading": "页面脚本正在更新",
