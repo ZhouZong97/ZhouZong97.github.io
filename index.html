@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261215b" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261224" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -104,6 +104,14 @@
             <h2>IPv4 / IPv6 双栈出口与 AI 环境自检</h2>
           </div>
           <div class="section-tools">
+            <label class="privacy-toggle" title="模糊页面中所有公网与内网 IP 地址，方便截图分享">
+              <input id="toggle-mask-all" type="checkbox" />
+              <span>隐藏所有 IP</span>
+            </label>
+            <label class="privacy-toggle" title="模糊境内 IP 与国内运营商/地区信息，方便截图分享">
+              <input id="toggle-mask-cn" type="checkbox" />
+              <span>隐藏境内信息</span>
+            </label>
             <button id="refresh-ip-btn" class="btn btn-ghost btn-sm" type="button">刷新 IP 检测</button>
           </div>
         </div>
@@ -146,7 +154,7 @@
               <span id="v4-status-badge" class="badge badge-neutral">探测中</span>
             </div>
             <div class="ip-main-row">
-              <code id="v4-ip" class="ip-address mono">正在检测...</code>
+              <code id="v4-ip" class="ip-address mono" data-privacy="ip">正在检测...</code>
               <button class="copy-mini-btn" data-copy-target="v4-ip" type="button" title="复制 IPv4">复制</button>
             </div>
             <dl class="kv-list">
@@ -166,7 +174,7 @@
               <span id="v6-status-badge" class="badge badge-neutral">探测中</span>
             </div>
             <div class="ip-main-row">
-              <code id="v6-ip" class="ip-address ip-address-v6 mono">正在检测...</code>
+              <code id="v6-ip" class="ip-address ip-address-v6 mono" data-privacy="ip">正在检测...</code>
               <button class="copy-mini-btn" data-copy-target="v6-ip" type="button" title="复制 IPv6">复制</button>
             </div>
             <dl class="kv-list">
@@ -192,8 +200,8 @@
                   <span class="proto-tag proto-v4">境内 IPv4</span>
                   <button class="copy-mini-btn" data-copy-target="cn-v4-ip" type="button" title="复制境内 IPv4">复制</button>
                 </div>
-                <code id="cn-v4-ip" class="cn-ip-val mono">正在探测...</code>
-                <span id="cn-v4-location" class="cn-ip-loc">--</span>
+                <code id="cn-v4-ip" class="cn-ip-val mono" data-privacy="ip cn">正在探测...</code>
+                <span id="cn-v4-location" class="cn-ip-loc" data-privacy="cn">--</span>
               </div>
 
               <div class="cn-stack-row">
@@ -201,8 +209,8 @@
                   <span class="proto-tag proto-v6">境内 IPv6</span>
                   <button class="copy-mini-btn" data-copy-target="cn-v6-ip" type="button" title="复制境内 IPv6">复制</button>
                 </div>
-                <code id="cn-v6-ip" class="cn-ip-val cn-ip-val-v6 mono">正在探测...</code>
-                <span id="cn-v6-location" class="cn-ip-loc">--</span>
+                <code id="cn-v6-ip" class="cn-ip-val cn-ip-val-v6 mono" data-privacy="ip cn">正在探测...</code>
+                <span id="cn-v6-location" class="cn-ip-loc" data-privacy="cn">--</span>
               </div>
             </div>
 
@@ -237,6 +245,71 @@
             <div id="cf-deep-body" class="cf-deep-body"></div>
           </article>
         </div>
+
+        <!-- Multi-Source Exit IP Comparison & DNS Leak Test -->
+        <div class="extra-diag-grid">
+          <article class="card" id="card-multi-source">
+            <div class="card-head">
+              <span class="card-label">多源出口 IP 并排对照</span>
+              <div class="card-head-tools">
+                <span id="multi-source-badge" class="badge badge-neutral">探测中</span>
+                <button id="refresh-multi-source-btn" class="copy-mini-btn" type="button">刷新全部</button>
+              </div>
+            </div>
+            <div id="multi-source-list" class="multi-source-list">
+              <div class="muted-text" style="margin:0">正在并发查询多个海外出口检测源...</div>
+            </div>
+          </article>
+
+          <article class="card" id="card-dns-leak">
+            <div class="card-head">
+              <span class="card-label">DNS 泄露检测</span>
+              <div class="card-head-tools">
+                <span id="dns-leak-badge" class="badge badge-neutral">探测中</span>
+                <button id="refresh-dns-leak-btn" class="copy-mini-btn" type="button">重新检测</button>
+              </div>
+            </div>
+            <p id="dns-leak-summary" class="dns-leak-summary">正在检测当前 DNS 解析出口...</p>
+            <div id="dns-leak-list" class="dns-leak-list"></div>
+          </article>
+        </div>
+
+        <!-- Third-Party Deep Check Quick Links -->
+        <article class="card deep-links-card" id="card-deep-links">
+          <div class="card-head">
+            <span class="card-label">第三方深度检测快捷入口</span>
+            <div class="deep-target-tools">
+              <div class="range-switcher" role="group" aria-label="深度检测目标协议栈">
+                <button id="deep-ip-v4-btn" type="button" class="range-btn active">IPv4</button>
+                <button id="deep-ip-v6-btn" type="button" class="range-btn">IPv6</button>
+              </div>
+              <code id="deep-target-ip" class="deep-target-ip mono" data-privacy="ip">--</code>
+            </div>
+          </div>
+          <div class="deep-link-grid">
+            <a id="deep-link-scamalytics" class="deep-link-item" href="https://scamalytics.com/ip" target="_blank" rel="noopener noreferrer">
+              <div class="deep-link-head">
+                <strong>Scamalytics</strong>
+                <span class="badge badge-neutral">RISK</span>
+              </div>
+              <span class="deep-link-desc">欺诈风险评分与代理信誉检测 ↗</span>
+            </a>
+            <a id="deep-link-bgp" class="deep-link-item" href="https://bgp.he.net/" target="_blank" rel="noopener noreferrer">
+              <div class="deep-link-head">
+                <strong>BGP Toolkit</strong>
+                <span class="badge badge-neutral">ROUTE</span>
+              </div>
+              <span class="deep-link-desc">查看 ASN 归属、机房邻居与路由前缀 ↗</span>
+            </a>
+            <a id="deep-link-whoer" class="deep-link-item" href="https://whoer.net/zh" target="_blank" rel="noopener noreferrer">
+              <div class="deep-link-head">
+                <strong>Whoer</strong>
+                <span class="badge badge-neutral">PRIVACY</span>
+              </div>
+              <span class="deep-link-desc">综合匿名度、伪装度与代理环境检测 ↗</span>
+            </a>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -280,6 +353,21 @@
           </p>
         </div>
       </div>
+
+      <article class="card general-probes-card" id="card-general-probes">
+        <div class="card-head">
+          <span class="card-label">常规网站连通测速（3次平均 RTT · 大陆 / 海外）</span>
+          <div class="status-head-tools">
+            <div class="range-switcher" id="general-region-switcher" role="group" aria-label="测速地区筛选">
+              <button type="button" class="range-btn active" data-region="all">全部</button>
+              <button type="button" class="range-btn" data-region="cn">大陆</button>
+              <button type="button" class="range-btn" data-region="global">海外</button>
+            </div>
+            <button id="refresh-general-probes-btn" class="copy-mini-btn" type="button">重新测速</button>
+          </div>
+        </div>
+        <div id="general-probe-sections" class="general-probe-sections"></div>
+      </article>
     </section>
 
     <!-- Page 3: AI Websites Navigation -->
@@ -387,6 +475,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261215c"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261224"></script>
 </body>
 </html>

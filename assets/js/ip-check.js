@@ -1,12 +1,44 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
 const GEO_CACHE_KEY = "ipapi_geo_cache_v1";
 const GEO_CACHE_TTL_MS = 10 * 60 * 1000;
 const GEO_CACHE_MAX = 30;
+const PRIVACY_MASK_ALL_KEY = "privacy_mask_all";
+const PRIVACY_MASK_CN_KEY = "privacy_mask_cn";
+
+const PUBLIC_DNS_KEYWORDS = [
+  "google",
+  "cloudflare",
+  "quad9",
+  "opendns",
+  "cisco",
+  "nextdns",
+  "mullvad",
+  "amazon",
+  "akamai",
+  "adguard",
+  "alidns",
+  "alibaba",
+  "dnspod",
+  "tencent",
+  "114dns",
+];
+
+const MULTI_IP_SOURCES = [
+  { key: "cloudflare", name: "Cloudflare Trace" },
+  { key: "ipinfo", name: "IPinfo" },
+  { key: "ipwhois", name: "ipwho.is" },
+  { key: "identme", name: "ident.me (IPv4)" },
+];
 
 let ipRunId = 0;
+let multiSourceRunId = 0;
+let dnsLeakRunId = 0;
+let activeDeepStack = "v4";
+let latestExitState = { v4: null, v6: null };
+const multiSourceState = new Map();
 
 function setText(id, text) {
   const el = document.getElementById(id);
@@ -622,6 +654,7 @@ async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
   publicGeoPairs.forEach(({ ip, geo }) => {
     const isV6 = ip.includes(":");
     const isExit = knownExitIps.has(ip);
+    const isCn = Boolean(geo && geo.cc === "CN");
     const protoTag = `<span class="proto-tag ${isV6 ? "proto-v6" : "proto-v4"}">${isV6 ? "IPv6" : "IPv4"}</span>`;
     const statusBadge = isExit
       ? `<span class="badge badge-ok">与出口一致</span>`
@@ -635,11 +668,11 @@ async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
         <div class="webrtc-item-top">
           <div style="display:flex;align-items:center;gap:6px;min-width:0;">
             ${protoTag}
-            <code class="webrtc-ip mono">${escapeHtml(ip)}</code>
+            <code class="webrtc-ip mono" data-privacy="${isCn ? "ip cn" : "ip"}">${escapeHtml(ip)}</code>
           </div>
           ${statusBadge}
         </div>
-        <span class="webrtc-geo">${escapeHtml(geoText)}</span>
+        <span class="webrtc-geo"${isCn ? ' data-privacy="cn"' : ""}>${escapeHtml(geoText)}</span>
       </div>
     `);
   });
@@ -651,7 +684,7 @@ async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
         <div class="webrtc-item-top">
           <div style="display:flex;align-items:center;gap:6px;min-width:0;">
             <span class="proto-tag ${isV6 ? "proto-v6" : "proto-v4"}">LAN</span>
-            <code class="webrtc-ip mono">${escapeHtml(ip)}</code>
+            <code class="webrtc-ip mono" data-privacy="ip">${escapeHtml(ip)}</code>
           </div>
           <span class="badge badge-neutral">局域网地址</span>
         </div>
@@ -715,7 +748,7 @@ async function runSameOriginEdgeCheck(currentRunId) {
     bodyEl.innerHTML = `
       <dl class="kv-list" style="width:100%">
         <div><dt>边缘节点 / Colo</dt><dd class="mono">${escapeHtml(data.colo || "--")}</dd></div>
-        <div><dt>边缘观测 IP</dt><dd class="mono">${escapeHtml(data.ip || "--")}</dd></div>
+        <div><dt>边缘观测 IP</dt><dd class="mono" data-privacy="ip">${escapeHtml(data.ip || "--")}</dd></div>
         <div><dt>ASN / 组织</dt><dd class="mono">${escapeHtml(
           data.asn ? `AS${data.asn} ${data.asOrganization || ""}` : "--"
         )}</dd></div>
@@ -733,6 +766,397 @@ async function runSameOriginEdgeCheck(currentRunId) {
   }
 }
 
+function randomHex(len = 32) {
+  const bytes = new Uint8Array(Math.ceil(len / 2));
+  if (window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").slice(0, len);
+  }
+  let out = "";
+  while (out.length < len) {
+    out += Math.random().toString(16).slice(2);
+  }
+  return out.slice(0, len);
+}
+
+function isPublicDnsResolver(org = "") {
+  const lower = String(org).toLowerCase();
+  return PUBLIC_DNS_KEYWORDS.some((kw) => lower.includes(kw));
+}
+
+function updateDeepLinks() {
+  const targetEl = document.getElementById("deep-target-ip");
+  const v4Btn = document.getElementById("deep-ip-v4-btn");
+  const v6Btn = document.getElementById("deep-ip-v6-btn");
+  const scamEl = document.getElementById("deep-link-scamalytics");
+  const bgpEl = document.getElementById("deep-link-bgp");
+  const whoerEl = document.getElementById("deep-link-whoer");
+
+  const v4Ip = latestExitState.v4?.ip || "";
+  const v6Ip = latestExitState.v6?.ip || "";
+
+  let chosenStack = activeDeepStack;
+  if (chosenStack === "v4" && !v4Ip && v6Ip) chosenStack = "v6";
+  if (chosenStack === "v6" && !v6Ip && v4Ip) chosenStack = "v4";
+  activeDeepStack = chosenStack;
+
+  const targetIp = chosenStack === "v6" ? v6Ip : v4Ip;
+
+  if (v4Btn) {
+    v4Btn.classList.toggle("active", chosenStack === "v4");
+    v4Btn.disabled = !v4Ip && Boolean(v6Ip);
+  }
+  if (v6Btn) {
+    v6Btn.classList.toggle("active", chosenStack === "v6");
+    v6Btn.disabled = !v6Ip && Boolean(v4Ip);
+  }
+  if (targetEl) {
+    targetEl.textContent = targetIp || "未检测到出口 IP";
+  }
+  if (scamEl) {
+    scamEl.href = targetIp
+      ? `https://scamalytics.com/ip/${encodeURIComponent(targetIp)}`
+      : "https://scamalytics.com/ip";
+  }
+  if (bgpEl) {
+    bgpEl.href = targetIp
+      ? `https://bgp.he.net/ip/${encodeURIComponent(targetIp)}`
+      : "https://bgp.he.net/";
+  }
+  if (whoerEl) {
+    whoerEl.href = "https://whoer.net/zh";
+  }
+}
+
+export function initDeepLinkControls() {
+  const v4Btn = document.getElementById("deep-ip-v4-btn");
+  const v6Btn = document.getElementById("deep-ip-v6-btn");
+  if (v4Btn) {
+    v4Btn.addEventListener("click", () => {
+      activeDeepStack = "v4";
+      updateDeepLinks();
+    });
+  }
+  if (v6Btn) {
+    v6Btn.addEventListener("click", () => {
+      activeDeepStack = "v6";
+      updateDeepLinks();
+    });
+  }
+  updateDeepLinks();
+}
+
+export function initPrivacyControls() {
+  const allCb = document.getElementById("toggle-mask-all");
+  const cnCb = document.getElementById("toggle-mask-cn");
+  if (!allCb && !cnCb) return;
+
+  const apply = () => {
+    const maskAll = Boolean(allCb?.checked);
+    const maskCn = Boolean(cnCb?.checked);
+    document.body.classList.toggle("mask-all-ip", maskAll);
+    document.body.classList.toggle("mask-cn-info", maskCn);
+    try {
+      localStorage.setItem(PRIVACY_MASK_ALL_KEY, maskAll ? "1" : "0");
+      localStorage.setItem(PRIVACY_MASK_CN_KEY, maskCn ? "1" : "0");
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  try {
+    if (allCb) allCb.checked = localStorage.getItem(PRIVACY_MASK_ALL_KEY) === "1";
+    if (cnCb) cnCb.checked = localStorage.getItem(PRIVACY_MASK_CN_KEY) === "1";
+  } catch {
+    // Ignore storage errors
+  }
+
+  if (allCb) allCb.addEventListener("change", apply);
+  if (cnCb) cnCb.addEventListener("change", apply);
+  apply();
+}
+
+async function fetchMultiSourceEntry(key, geoCache) {
+  if (key === "cloudflare") {
+    const text = await fetchTextWithTimeout("https://1.1.1.1/cdn-cgi/trace", 5000);
+    const ip = (text.match(/^ip=(.+)$/m) || [])[1]?.trim() || "";
+    const loc = (text.match(/^loc=(.+)$/m) || [])[1]?.trim().toUpperCase() || "";
+    const colo = (text.match(/^colo=(.+)$/m) || [])[1]?.trim() || "";
+    if (!ip) throw new Error("无法解析 Trace");
+    const geo = await lookupGeo(ip, geoCache, true).catch(() => null);
+    return {
+      ip,
+      cc: geo?.cc || loc,
+      meta: [geo?.locationLabel || loc, colo ? `Colo ${colo}` : "", geo?.asn, geo?.org]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  }
+
+  if (key === "ipinfo") {
+    const data = await fetchJsonWithTimeout("https://ipinfo.io/json", 5000);
+    if (!data?.ip) throw new Error("空响应");
+    const cc = String(data.country || "").toUpperCase();
+    return {
+      ip: data.ip,
+      cc,
+      meta: [dedupeLocParts([cc, data.region, data.city]).join(" · "), data.org]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  }
+
+  if (key === "ipwhois") {
+    const data = await fetchJsonWithTimeout("https://ipwho.is/", 5000);
+    if (!data?.ip || data.success === false) throw new Error("查询失败");
+    const cc = String(data.country_code || "").toUpperCase();
+    const asn = data.connection?.asn ? `AS${data.connection.asn}` : "";
+    const isp = data.connection?.isp || data.connection?.org || "";
+    return {
+      ip: data.ip,
+      cc,
+      meta: [dedupeLocParts([data.country || cc, data.region, data.city]).join(" · "), asn, isp]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  }
+
+  if (key === "identme") {
+    const data = await fetchJsonWithTimeout("https://v4.ident.me/json", 5000);
+    if (!data?.ip) throw new Error("空响应");
+    const cc = String(data.cc || "").toUpperCase();
+    const asn = data.asn ? `AS${data.asn}` : "";
+    return {
+      ip: data.ip,
+      cc,
+      meta: [dedupeLocParts([data.country || cc, data.city]).join(" · "), asn, data.aso]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  }
+
+  throw new Error("未知检测源");
+}
+
+function renderMultiSourceList() {
+  const listEl = document.getElementById("multi-source-list");
+  if (!listEl) return;
+
+  const successIps = [];
+  let loadingCount = 0;
+
+  const rowsHtml = MULTI_IP_SOURCES.map((src) => {
+    const entry = multiSourceState.get(src.key) || { status: "loading" };
+    if (entry.status === "loading") {
+      loadingCount += 1;
+      return `
+        <div class="multi-source-row">
+          <div class="multi-source-main">
+            <div class="multi-source-top">
+              <span class="multi-source-name">${escapeHtml(src.name)}</span>
+              <span class="badge badge-neutral">查询中</span>
+            </div>
+            <div class="multi-source-ip mono muted-text">正在探测...</div>
+          </div>
+          <button class="copy-mini-btn" type="button" data-refresh-source="${escapeHtml(src.key)}" disabled>刷新</button>
+        </div>
+      `;
+    }
+
+    if (entry.status === "error") {
+      return `
+        <div class="multi-source-row">
+          <div class="multi-source-main">
+            <div class="multi-source-top">
+              <span class="multi-source-name">${escapeHtml(src.name)}</span>
+              <span class="badge badge-bad">失败</span>
+            </div>
+            <div class="multi-source-meta">${escapeHtml(entry.error || "接口超时或被拦截")}</div>
+          </div>
+          <button class="copy-mini-btn" type="button" data-refresh-source="${escapeHtml(src.key)}">重试</button>
+        </div>
+      `;
+    }
+
+    successIps.push(entry.ip);
+    const isCn = entry.cc === "CN";
+    const ipPrivacy = isCn ? "ip cn" : "ip";
+    const metaPrivacy = isCn ? ' data-privacy="cn"' : "";
+    const badgeLevel = isCn ? "warn" : "ok";
+
+    return `
+      <div class="multi-source-row">
+        <div class="multi-source-main">
+          <div class="multi-source-top">
+            <span class="multi-source-name">${escapeHtml(src.name)}</span>
+            <span class="badge badge-${badgeLevel}">${escapeHtml(entry.cc || "在线")}</span>
+          </div>
+          <code class="multi-source-ip mono" data-privacy="${ipPrivacy}">${escapeHtml(entry.ip)}</code>
+          <span class="multi-source-meta"${metaPrivacy}>${escapeHtml(entry.meta || "--")}</span>
+        </div>
+        <button class="copy-mini-btn" type="button" data-refresh-source="${escapeHtml(src.key)}">刷新</button>
+      </div>
+    `;
+  }).join("");
+
+  listEl.innerHTML = rowsHtml;
+  listEl.querySelectorAll("[data-refresh-source]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.refreshSource;
+      if (key) refreshSingleIpSource(key);
+    });
+  });
+
+  if (loadingCount > 0) {
+    setBadge("multi-source-badge", "探测中", "neutral");
+  } else if (successIps.length === 0) {
+    setBadge("multi-source-badge", "检测失败", "bad");
+  } else {
+    const distinct = new Set(successIps);
+    if (distinct.size === 1) {
+      setBadge("multi-source-badge", "出口一致", "ok");
+    } else {
+      setBadge("multi-source-badge", `多出口分流 (${distinct.size} 个 IP)`, "warn");
+    }
+  }
+}
+
+export async function refreshSingleIpSource(key, geoCache = new Map()) {
+  const prevRun = multiSourceRunId;
+  multiSourceState.set(key, { status: "loading" });
+  renderMultiSourceList();
+
+  try {
+    const res = await fetchMultiSourceEntry(key, geoCache);
+    if (prevRun !== multiSourceRunId) return;
+    multiSourceState.set(key, { status: "ok", ...res });
+  } catch (err) {
+    if (prevRun !== multiSourceRunId) return;
+    multiSourceState.set(key, { status: "error", error: err?.message || "请求超时" });
+  }
+  renderMultiSourceList();
+}
+
+export async function runMultiSourceIpChecks(geoCache = new Map()) {
+  const currentRun = ++multiSourceRunId;
+  MULTI_IP_SOURCES.forEach((s) => multiSourceState.set(s.key, { status: "loading" }));
+  renderMultiSourceList();
+
+  await Promise.all(
+    MULTI_IP_SOURCES.map(async (src) => {
+      try {
+        const res = await fetchMultiSourceEntry(src.key, geoCache);
+        if (currentRun !== multiSourceRunId) return;
+        multiSourceState.set(src.key, { status: "ok", ...res });
+      } catch (err) {
+        if (currentRun !== multiSourceRunId) return;
+        multiSourceState.set(src.key, { status: "error", error: err?.message || "请求超时" });
+      }
+      renderMultiSourceList();
+    })
+  );
+}
+
+export async function runDnsLeakCheck() {
+  const currentRun = ++dnsLeakRunId;
+  const listEl = document.getElementById("dns-leak-list");
+  const summaryEl = document.getElementById("dns-leak-summary");
+  if (!listEl || !summaryEl) return;
+
+  setBadge("dns-leak-badge", "探测中", "neutral");
+  summaryEl.textContent = "正在通过随机子域名触发 DNS 解析探测...";
+  listEl.innerHTML = "";
+
+  const resolverMap = new Map();
+
+  const recordResolver = (ip, geo, isp, cc) => {
+    const cleanIp = String(ip || "").trim();
+    if (!cleanIp || !isValidIpLiteral(cleanIp)) return;
+    const inferredCc =
+      String(cc || "").toUpperCase() || (/china/i.test(`${geo} ${isp}`) ? "CN" : "");
+    const existing = resolverMap.get(cleanIp);
+    const mergedGeo = existing?.geo || String(geo || "").trim();
+    const mergedIsp = existing?.isp || String(isp || "").trim();
+    resolverMap.set(cleanIp, {
+      ip: cleanIp,
+      cc: existing?.cc || inferredCc,
+      geo: mergedGeo,
+      isp: mergedIsp,
+    });
+  };
+
+  const surfsharkTask = fetchJsonWithTimeout(
+    `https://${randomHex(32)}.ipv4.surfsharkdns.com/`,
+    6500
+  )
+    .then((data) => {
+      if (!data || typeof data !== "object") return;
+      Object.values(data).forEach((entry) => {
+        if (!entry || typeof entry !== "object") return;
+        const geo = dedupeLocParts([entry.Country, entry.City]).join(" · ");
+        recordResolver(entry.IP, geo, entry.ISP || "", entry.CountryCode || "");
+      });
+    })
+    .catch(() => {});
+
+  const ednsTask = (idx) =>
+    fetchJsonWithTimeout(`https://${randomHex(32)}.edns.ip-api.com/json?n=${idx}`, 6000)
+      .then((data) => {
+        if (data?.dns?.ip) {
+          recordResolver(data.dns.ip, data.dns.geo || "", "", "");
+        }
+        if (data?.edns?.ip) {
+          recordResolver(data.edns.ip, data.edns.geo || "", "EDNS Client Subnet", "");
+        }
+      })
+      .catch(() => {});
+
+  await Promise.all([surfsharkTask, ednsTask(1), ednsTask(2)]);
+  if (currentRun !== dnsLeakRunId) return;
+
+  const resolvers = Array.from(resolverMap.values());
+  if (resolvers.length === 0) {
+    setBadge("dns-leak-badge", "接口超时", "neutral");
+    summaryEl.textContent = "DNS 泄露探测接口暂时不可达，请稍后点击「重新检测」。";
+    listEl.innerHTML = `<div class="muted-text" style="margin:0">未能获取到 DNS 解析出口节点。</div>`;
+    return;
+  }
+
+  const exitCc = latestExitState.v4?.cc || latestExitState.v6?.cc || "";
+  const hasCnResolver = resolvers.some((r) => r.cc === "CN" || /china/i.test(`${r.geo} ${r.isp}`));
+  const isOverseasExit = Boolean(exitCc && !RESTRICTED_COUNTRIES.has(exitCc));
+
+  if (isOverseasExit && hasCnResolver) {
+    setBadge("dns-leak-badge", "疑似 DNS 泄露", "warn");
+    summaryEl.textContent = `当前主力出口在 ${exitCc}，但检测到中国大陆 DNS 解析节点，代理可能未完全接管 DNS 查询。`;
+  } else if (isOverseasExit) {
+    setBadge("dns-leak-badge", "未发现泄露", "ok");
+    summaryEl.textContent = `共探测到 ${resolvers.length} 个 DNS 解析出口，均位于海外或公共 DNS 服务。`;
+  } else {
+    setBadge("dns-leak-badge", "直连环境", "info");
+    summaryEl.textContent = `共探测到 ${resolvers.length} 个 DNS 解析出口（当前为境内直连或未知出口对照）。`;
+  }
+
+  listEl.innerHTML = resolvers
+    .map((r) => {
+      const isCn = r.cc === "CN" || /china/i.test(`${r.geo} ${r.isp}`);
+      const isPub = isPublicDnsResolver(`${r.isp} ${r.geo}`);
+      const tagText = isPub ? "公共 DNS" : isCn ? "境内 DNS" : "海外 DNS";
+      const tagLevel = isCn && isOverseasExit ? "warn" : isPub ? "info" : "neutral";
+      const meta = [r.geo, r.isp].filter(Boolean).join(" · ") || "未知归属";
+      return `
+        <div class="dns-leak-row">
+          <div class="dns-leak-main">
+            <code class="dns-leak-ip mono" data-privacy="${isCn ? "ip cn" : "ip"}">${escapeHtml(r.ip)}</code>
+            <span class="dns-leak-meta"${isCn ? ' data-privacy="cn"' : ""}>${escapeHtml(meta)}</span>
+          </div>
+          <span class="badge badge-${tagLevel}">${escapeHtml(tagText)}</span>
+        </div>
+      `;
+    })
+    .join("");
+}
+
 export async function runIpDiagnostics() {
   const currentRunId = ++ipRunId;
   const geoCache = new Map();
@@ -746,6 +1170,9 @@ export async function runIpDiagnostics() {
   const alertEl = document.getElementById("dual-stack-alert");
   if (alertEl) alertEl.classList.add("hidden");
 
+  // Start multi-source exit IP check in parallel without blocking primary cards
+  runMultiSourceIpChecks(geoCache);
+
   const [v4, v6, cnV4, cnV6, webrtc] = await Promise.all([
     detectIpStack(4, geoCache),
     detectIpStack(6, geoCache),
@@ -755,6 +1182,10 @@ export async function runIpDiagnostics() {
   ]);
 
   if (currentRunId !== ipRunId) return;
+
+  latestExitState = { v4, v6 };
+  updateDeepLinks();
+  runDnsLeakCheck();
 
   // Render IPv4
   if (v4) {

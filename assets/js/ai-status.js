@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js";
+import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261224";
 
 // Exact requested order:
 // OpenAI -> Gemini -> Claude -> Grok -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
@@ -86,9 +86,27 @@ const CONNECTIVITY_TARGETS = [
   { key: "kimi", name: "Kimi", url: "https://kimi.moonshot.cn/favicon.ico", host: "kimi.moonshot.cn" },
 ];
 
+const GENERAL_SITE_TARGETS = [
+  { key: "baidu", region: "cn", name: "百度", url: "https://www.baidu.com/favicon.ico", host: "www.baidu.com" },
+  { key: "bilibili", region: "cn", name: "哔哩哔哩", url: "https://www.bilibili.com/favicon.ico", host: "www.bilibili.com" },
+  { key: "qq", region: "cn", name: "腾讯", url: "https://res.wx.qq.com/a/wx_fed/assets/res/NTI4MWU5.ico", host: "www.qq.com" },
+  { key: "taobao", region: "cn", name: "淘宝", url: "https://www.taobao.com/favicon.ico", host: "www.taobao.com" },
+  { key: "163", region: "cn", name: "网易", url: "https://www.163.com/favicon.ico", host: "www.163.com" },
+  { key: "zhihu", region: "cn", name: "知乎", url: "https://static.zhihu.com/heifetz/favicon.ico", host: "www.zhihu.com" },
+  { key: "google", region: "global", name: "Google", url: "https://www.google.com/favicon.ico", host: "www.google.com" },
+  { key: "youtube", region: "global", name: "YouTube", url: "https://www.youtube.com/favicon.ico", host: "www.youtube.com" },
+  { key: "x", region: "global", name: "X (Twitter)", url: "https://x.com/favicon.ico", host: "x.com" },
+  { key: "wikipedia", region: "global", name: "Wikipedia", url: "https://www.wikipedia.org/static/favicon/wikipedia.ico", host: "www.wikipedia.org" },
+  { key: "apple", region: "global", name: "Apple", url: "https://www.apple.com/favicon.ico", host: "www.apple.com" },
+  { key: "reddit", region: "global", name: "Reddit", url: "https://www.reddit.com/favicon.ico", host: "www.reddit.com" },
+];
+
 let probeRunId = 0;
+let generalProbeRunId = 0;
 let activeRange = "24h"; // "24h" or "60m"
+let activeGeneralRegion = "all"; // "all" | "cn" | "global"
 let latestOfficialList = [];
+let latestGeneralStates = [];
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -365,78 +383,170 @@ function renderOfficialStatuses(list) {
     .join("");
 }
 
+function buildProbeItemHtml(item) {
+  const totalSamples = DEFAULT_CONFIG.RTT_SAMPLES;
+  let level = "neutral";
+  let badgeText = `测速中 (${item.attempt}/${totalSamples})`;
+  let fillPct = 0;
+  let detailText = "正在采样...";
+
+  const formattedSamples = item.samples.map((v) => (v === null ? "超时" : `${v}ms`));
+
+  if (!item.done) {
+    level = "info";
+    if (item.samples.length > 0) {
+      detailText = `采样 ${item.samples.length}/${totalSamples}: ${formattedSamples.join(" / ")}`;
+    }
+  } else if (item.successCount > 0 && item.avgRtt !== null) {
+    badgeText =
+      item.successCount === totalSamples
+        ? `${item.avgRtt} ms`
+        : `${item.avgRtt} ms · ${item.successCount}/${totalSamples}`;
+
+    if (item.avgRtt <= 350) {
+      level = "ok";
+      fillPct = Math.max(20, 100 - Math.round((item.avgRtt / 400) * 60));
+    } else if (item.avgRtt <= 1000) {
+      level = "warn";
+      fillPct = 45;
+    } else {
+      level = "warn";
+      fillPct = 22;
+    }
+    detailText = `${totalSamples}次均值 · 明细: ${formattedSamples.join(" / ")}`;
+  } else {
+    level = "bad";
+    badgeText = `不可达 (0/${totalSamples})`;
+    detailText = `${totalSamples}次均超时或被拦截`;
+  }
+
+  const barColor =
+    level === "ok"
+      ? "var(--ok)"
+      : level === "warn"
+        ? "var(--warn)"
+        : level === "info"
+          ? "var(--accent)"
+          : "var(--bad)";
+
+  return `
+    <div class="probe-item">
+      <div class="status-left">
+        <span class="status-led led-${level === "info" ? "neutral" : level}"></span>
+        <div style="min-width:0">
+          <span class="status-name">${escapeHtml(item.name)}</span>
+          <span class="status-sub mono">${escapeHtml(item.host)}</span>
+          <span class="probe-samples mono">${escapeHtml(detailText)}</span>
+        </div>
+      </div>
+      <div class="probe-right">
+        <div class="latency-bar" title="3次平均 RTT 相对速度">
+          <div class="latency-fill" style="width:${fillPct}%;background:${barColor}"></div>
+        </div>
+        <span class="badge badge-${level} mono">${escapeHtml(badgeText)}</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderConnectivityProbes(states) {
   const container = document.getElementById("probe-grid");
   if (!container) return;
+  container.innerHTML = states.map(buildProbeItemHtml).join("");
+}
 
-  const totalSamples = DEFAULT_CONFIG.RTT_SAMPLES;
+function renderGeneralSiteProbes(states) {
+  latestGeneralStates = states;
+  const container = document.getElementById("general-probe-sections");
+  if (!container) return;
 
-  container.innerHTML = states
-    .map((item) => {
-      let level = "neutral";
-      let badgeText = `测速中 (${item.attempt}/${totalSamples})`;
-      let fillPct = 0;
-      let detailText = "正在采样...";
+  const groups = [
+    { key: "cn", title: "大陆常规网站", badge: "CN" },
+    { key: "global", title: "海外常规网站", badge: "GLOBAL" },
+  ].filter((g) => activeGeneralRegion === "all" || activeGeneralRegion === g.key);
 
-      const formattedSamples = item.samples.map((v) => (v === null ? "超时" : `${v}ms`));
-
-      if (!item.done) {
-        level = "info";
-        if (item.samples.length > 0) {
-          detailText = `采样 ${item.samples.length}/${totalSamples}: ${formattedSamples.join(" / ")}`;
-        }
-      } else if (item.successCount > 0 && item.avgRtt !== null) {
-        badgeText =
-          item.successCount === totalSamples
-            ? `${item.avgRtt} ms`
-            : `${item.avgRtt} ms · ${item.successCount}/${totalSamples}`;
-
-        if (item.avgRtt <= 350) {
-          level = "ok";
-          fillPct = Math.max(20, 100 - Math.round((item.avgRtt / 400) * 60));
-        } else if (item.avgRtt <= 1000) {
-          level = "warn";
-          fillPct = 45;
-        } else {
-          level = "warn";
-          fillPct = 22;
-        }
-        detailText = `${totalSamples}次均值 · 明细: ${formattedSamples.join(" / ")}`;
-      } else {
-        level = "bad";
-        badgeText = `不可达 (0/${totalSamples})`;
-        detailText = `${totalSamples}次均超时或被拦截`;
-      }
-
-      const barColor =
-        level === "ok"
-          ? "var(--ok)"
-          : level === "warn"
-            ? "var(--warn)"
-            : level === "info"
-              ? "var(--accent)"
-              : "var(--bad)";
-
+  container.innerHTML = groups
+    .map((g) => {
+      const items = states.filter((s) => s.region === g.key);
       return `
-        <div class="probe-item">
-          <div class="status-left">
-            <span class="status-led led-${level === "info" ? "neutral" : level}"></span>
-            <div style="min-width:0">
-              <span class="status-name">${escapeHtml(item.name)}</span>
-              <span class="status-sub mono">${escapeHtml(item.host)}</span>
-              <span class="probe-samples mono">${escapeHtml(detailText)}</span>
-            </div>
+        <div class="general-probe-group">
+          <div class="general-probe-group-head">
+            <span class="general-probe-title">${escapeHtml(g.title)}</span>
+            <span class="badge badge-neutral">${escapeHtml(g.badge)} · ${items.length}</span>
           </div>
-          <div class="probe-right">
-            <div class="latency-bar" title="3次平均 RTT 相对速度">
-              <div class="latency-fill" style="width:${fillPct}%;background:${barColor}"></div>
-            </div>
-            <span class="badge badge-${level} mono">${escapeHtml(badgeText)}</span>
+          <div class="general-probe-grid">
+            ${items.map(buildProbeItemHtml).join("")}
           </div>
         </div>
       `;
     })
     .join("");
+}
+
+export function initGeneralProbeSwitcher() {
+  const switcher = document.getElementById("general-region-switcher");
+  if (!switcher) return;
+
+  switcher.querySelectorAll(".range-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      const region = btn.dataset.region;
+      if (region !== "all" && region !== "cn" && region !== "global") return;
+      activeGeneralRegion = region;
+      switcher.querySelectorAll(".range-btn").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+      });
+      if (latestGeneralStates.length) {
+        renderGeneralSiteProbes(latestGeneralStates);
+      }
+    });
+  });
+}
+
+async function runGeneralTargetAveragedProbe(targetState, states, currentRunId) {
+  const totalSamples = DEFAULT_CONFIG.RTT_SAMPLES;
+
+  for (let i = 0; i < totalSamples; i += 1) {
+    if (currentRunId !== generalProbeRunId) return;
+
+    targetState.attempt = i + 1;
+    renderGeneralSiteProbes(states);
+
+    const rtt = await probeOnce(targetState.url, DEFAULT_CONFIG.RTT_TIMEOUT_MS);
+    if (currentRunId !== generalProbeRunId) return;
+
+    targetState.samples.push(rtt);
+
+    const valid = targetState.samples.filter((v) => v !== null);
+    targetState.successCount = valid.length;
+    targetState.avgRtt = valid.length
+      ? Math.round(valid.reduce((sum, v) => sum + v, 0) / valid.length)
+      : null;
+
+    if (i < totalSamples - 1) {
+      renderGeneralSiteProbes(states);
+      await sleep(DEFAULT_CONFIG.RTT_INTERVAL_MS);
+    }
+  }
+
+  if (currentRunId !== generalProbeRunId) return;
+  targetState.done = true;
+  renderGeneralSiteProbes(states);
+}
+
+export async function runGeneralSiteProbes() {
+  const currentRunId = ++generalProbeRunId;
+  const states = GENERAL_SITE_TARGETS.map((target) => ({
+    ...target,
+    samples: [],
+    attempt: 0,
+    successCount: 0,
+    avgRtt: null,
+    done: false,
+  }));
+
+  renderGeneralSiteProbes(states);
+  await Promise.all(states.map((st) => runGeneralTargetAveragedProbe(st, states, currentRunId)));
 }
 
 async function runTargetAveragedProbe(targetState, states, currentRunId) {
@@ -516,5 +626,6 @@ export async function runAiStatusChecks() {
       }
     }),
     ...probeStates.map((st) => runTargetAveragedProbe(st, probeStates, currentRunId)),
+    runGeneralSiteProbes(),
   ]);
 }

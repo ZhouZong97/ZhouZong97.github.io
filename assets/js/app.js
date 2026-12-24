@@ -1,8 +1,19 @@
 import { initThemeController } from "./theme.js";
-import { runIpDiagnostics } from "./ip-check.js";
-import { initStatusRangeSwitcher, runAiStatusChecks } from "./ai-status.js";
+import {
+  initDeepLinkControls,
+  initPrivacyControls,
+  runDnsLeakCheck,
+  runIpDiagnostics,
+  runMultiSourceIpChecks,
+} from "./ip-check.js?v=20261224";
+import {
+  initGeneralProbeSwitcher,
+  initStatusRangeSwitcher,
+  runAiStatusChecks,
+  runGeneralSiteProbes,
+} from "./ai-status.js?v=20261224";
 import { initAiNavigation } from "./nav.js";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261215c";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
@@ -143,15 +154,27 @@ function initCopyButtons() {
 function bootstrap() {
   initThemeController();
   const initialRoute = initRouter();
+  initPrivacyControls();
+  initDeepLinkControls();
   initStatusRangeSwitcher();
+  initGeneralProbeSwitcher();
   initCliSection();
   initCopyButtons();
 
   const refreshIpBtn = document.getElementById("refresh-ip-btn");
   if (refreshIpBtn) refreshIpBtn.addEventListener("click", () => runIpDiagnostics());
 
+  const refreshMultiSourceBtn = document.getElementById("refresh-multi-source-btn");
+  if (refreshMultiSourceBtn) refreshMultiSourceBtn.addEventListener("click", () => runMultiSourceIpChecks());
+
+  const refreshDnsLeakBtn = document.getElementById("refresh-dns-leak-btn");
+  if (refreshDnsLeakBtn) refreshDnsLeakBtn.addEventListener("click", () => runDnsLeakCheck());
+
   const refreshStatusBtn = document.getElementById("refresh-status-btn");
   if (refreshStatusBtn) refreshStatusBtn.addEventListener("click", () => runAiStatusChecks());
+
+  const refreshGeneralBtn = document.getElementById("refresh-general-probes-btn");
+  if (refreshGeneralBtn) refreshGeneralBtn.addEventListener("click", () => runGeneralSiteProbes());
 
   const recheckAllBtn = document.getElementById("recheck-all-btn");
   if (recheckAllBtn) {
