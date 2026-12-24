@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261225f";
+import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261225g";
 
 let tutorialsData = [];
 let activeTutorialId = "";
@@ -199,7 +199,11 @@ async function renderTutorialContent(tutorial, onCopy) {
         article = { ...tutorial, ...loaded };
       } catch (err) {
         if (myToken !== renderToken) return;
-        contentEl.innerHTML = `<div class="empty-state">加载文章失败：${escapeHtml(err.message)}。请刷新页面重试，或前往 <a class="doc-link" href="https://note.cqcet.vip/articles/contextlure/index.html" target="_blank" rel="noopener noreferrer">NoteBook 阅读完整版</a>。</div>`;
+        const extraHint =
+          tutorial.id === "contextlure"
+            ? `，或前往 <a class="doc-link" href="https://note.cqcet.vip/articles/contextlure/index.html" target="_blank" rel="noopener noreferrer">NoteBook 阅读完整版</a>`
+            : "";
+        contentEl.innerHTML = `<div class="empty-state">加载文章失败：${escapeHtml(err.message)}。请刷新页面重试${extraHint}。</div>`;
         return;
       }
     }
@@ -354,7 +358,7 @@ export async function initTutorials(onCopy, initialId = "") {
   if (!sidebar || !content) return;
 
   try {
-    tutorialsData = await fetchJsonWithTimeout("./data/tutorials.json?v=20261225f", 5000);
+    tutorialsData = await fetchJsonWithTimeout("./data/tutorials.json?v=20261225g", 5000);
     if (!tutorialsData.length) {
       content.innerHTML = `<div class="empty-state">暂无教程内容</div>`;
       return;

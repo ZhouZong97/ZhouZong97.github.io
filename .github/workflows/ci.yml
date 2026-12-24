@@ -1,0 +1,41 @@
+name: CI Checks
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check shell script syntax and ShellCheck
+        run: |
+          bash -n check.sh
+          shellcheck check.sh
+
+      - name: Check JavaScript syntax
+        run: |
+          for f in assets/js/*.js cloudflare-worker/worker.js; do
+            node --check "$f"
+          done
+
+      - name: Validate tutorials index and JSON files
+        run: |
+          python3 scripts/build_tutorials.py
+          git diff --exit-code data/tutorials.json
+          python3 - <<'EOF'
+          import json
+          from pathlib import Path
+
+          for path in sorted(list(Path("data").glob("*.json")) + list(Path("content").glob("*/*/*/*/article.json"))):
+              json.loads(path.read_text(encoding="utf-8"))
+              print(f"JSON OK: {path}")
+          EOF

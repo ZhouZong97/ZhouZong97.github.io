@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # AI Radar & Dual-Stack IP Unlock Checker (portable bash + curl, no root required)
 
-set -u
+set -uo pipefail
 
 MODE="all"
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -55,11 +55,11 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 extract_json_str() {
-  printf '%s' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p" | head -n 1
+  printf '%s\n' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p" | sed -n '1p'
 }
 
 extract_json_num() {
-  printf '%s' "$1" | sed -n "s/.*\"$2\":\([0-9]*\).*/\1/p" | head -n 1
+  printf '%s\n' "$1" | sed -n "s/.*\"$2\":\([0-9]*\).*/\1/p" | sed -n '1p'
 }
 
 is_restricted_cc() {
@@ -79,6 +79,14 @@ is_real_ipv6_remote() {
   esac
 }
 
+set_stack_cc() {
+  if [ "$1" = "4" ]; then
+    IP4_CC="$2"
+  else
+    IP6_CC="$2"
+  fi
+}
+
 check_ip_info() {
   local family="$1"
   local url="https://v${family}.ident.me/json"
@@ -86,7 +94,7 @@ check_ip_info() {
   json=$(curl "-${family}" -sL --max-time 6 "$url" 2>/dev/null || true)
   if [ -z "$json" ]; then
     printf "  IPv%s 出口: %b未检测到 / 超时%b\n" "$family" "$C_YELLOW" "$C_RESET"
-    eval "IP${family}_CC=''"
+    set_stack_cc "$family" ""
     return 1
   fi
 
@@ -101,11 +109,11 @@ check_ip_info() {
 
   if [ -z "$ip" ]; then
     printf "  IPv%s 出口: %b解析失败%b\n" "$family" "$C_YELLOW" "$C_RESET"
-    eval "IP${family}_CC=''"
+    set_stack_cc "$family" ""
     return 1
   fi
 
-  eval "IP${family}_CC='${cc}'"
+  set_stack_cc "$family" "$cc"
   printf "  IPv%s 出口: %b%s%b (%s · %s [%s])\n" "$family" "$C_CYAN" "$ip" "$C_RESET" "$country" "$city" "$cc"
   printf "    ASN/类型: AS%s %s | %s\n" "${asn:-?}" "${aso:-unknown}" "${type:-unknown}"
   return 0

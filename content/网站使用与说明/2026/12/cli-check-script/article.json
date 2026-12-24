@@ -22,7 +22,7 @@
     },
     {
       "heading": "check.sh 常用命令参数",
-      "code": "# 一键运行综合检测（自动检测 IPv4 + IPv6 + AI 平台解锁）\nbash <(curl -Ls https://zhouzong97.github.io/check.sh)\n\n# 仅检测 IPv4 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 4\n\n# 仅检测 IPv6 出口与解锁\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -M 6\n\n# 查看帮助\nbash <(curl -Ls https://zhouzong97.github.io/check.sh) -h"
+      "code": "# 一键运行综合检测（自动检测 IPv4 + IPv6 + AI 平台解锁）\nbash <(curl -Ls https://www.cqcet.vip/check.sh)\n\n# 仅检测 IPv4 出口与解锁\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -M 4\n\n# 仅检测 IPv6 出口与解锁\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -M 6\n\n# 查看帮助\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -h"
     },
     {
       "heading": "在开启代理的终端中测试",
