@@ -188,12 +188,12 @@
     "readTime": "12 分钟",
     "title": "Agent 的正常历史对话，也能成为攻击武器",
     "summary": "ContextLure 并不是一种完全脱离传统间接提示注入体系的新型攻击。它真正有价值的地方，在于揭示了 Agent 长期记忆和个性化能力所带来的另一类安全风险。",
-    "contentFile": "./data/articles/contextlure.json",
+    "contentFile": "./content/2026/contextlure/article.json",
     "sections": [
       {
         "heading": "页面脚本正在更新",
         "paragraphs": [
-          "如果你看到此提示，说明浏览器或 CDN 仍缓存了旧版脚本。请按 Ctrl+F5（macOS 按 Cmd+Shift+R）强制刷新页面，或直接前往 NoteBook 阅读完整图文版：https://note.cqcet.vip/articles/contextlure/index.html"
+          "如果你看到此提示，说明浏览器或 CDN 仍缓存了旧版脚本。请按 Ctrl+F5（macOS 按 Cmd+Shift+R）强制刷新页面。 也可前往 NoteBook 阅读完整图文版：https://note.cqcet.vip/articles/contextlure/index.html"
         ]
       }
     ]

@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261225b";
+import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261225c";
 
 let tutorialsData = [];
 let activeTutorialId = "";
@@ -70,7 +70,17 @@ function openLightbox(src, alt) {
   overlay.classList.remove("hidden");
 }
 
-function renderBlocksHtml(blocks) {
+function resolveBundleAsset(src, contentFile) {
+  if (!src) return "";
+  if (/^(https?:|data:|\/)/i.test(src) || !contentFile) return src;
+  const lastSlash = contentFile.lastIndexOf("/");
+  if (lastSlash === -1) return src;
+  const baseDir = contentFile.slice(0, lastSlash + 1);
+  const cleanSrc = src.replace(/^\.\//, "");
+  return `${baseDir}${cleanSrc}`;
+}
+
+function renderBlocksHtml(blocks, contentFile = "") {
   return blocks
     .map((b) => {
       if (b.type === "h3") {
@@ -105,9 +115,10 @@ function renderBlocksHtml(blocks) {
       }
       if (b.type === "image" && b.src) {
         const alt = b.alt || "文章配图";
+        const resolvedSrc = resolveBundleAsset(b.src, contentFile);
         return `
           <figure class="doc-figure">
-            <img src="${escapeHtml(b.src)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" data-zoom-src="${escapeHtml(b.src)}" />
+            <img src="${escapeHtml(resolvedSrc)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" data-zoom-src="${escapeHtml(resolvedSrc)}" />
           </figure>
         `;
       }
@@ -197,7 +208,7 @@ async function renderTutorialContent(tutorial, onCopy) {
   if (myToken !== renderToken) return;
 
   const bodyHtml = Array.isArray(article.blocks)
-    ? renderBlocksHtml(article.blocks)
+    ? renderBlocksHtml(article.blocks, article.contentFile || "")
     : Array.isArray(article.sections)
       ? renderSectionsHtml(article.sections)
       : "";
@@ -343,7 +354,7 @@ export async function initTutorials(onCopy, initialId = "") {
   if (!sidebar || !content) return;
 
   try {
-    tutorialsData = await fetchJsonWithTimeout("./data/tutorials.json?v=20261225b", 5000);
+    tutorialsData = await fetchJsonWithTimeout("./data/tutorials.json?v=20261225c", 5000);
     if (!tutorialsData.length) {
       content.innerHTML = `<div class="empty-state">暂无教程内容</div>`;
       return;

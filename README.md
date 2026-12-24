@@ -33,6 +33,9 @@ curl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip
 
 # 终端 AI 地区解锁检测（支持 -M 4 / -M 6）
 bash <(curl -Ls https://zhouzong97.github.io/check.sh)
+
+# 新增或删除 content/<年份>/<slug>/ 文章与配图后，重建实用教程目录索引
+python3 scripts/build_tutorials.py
 ```
 
 > **可选增强**：如需在 HTTPS 下代理地理位置查询、查看边缘节点归属与连接详情、提供 `/api/myip` 或绑定 `test.cqcet.vip/*` 裸域名测速，可将 [cloudflare-worker/worker.js](./cloudflare-worker/worker.js) 部署到 Cloudflare Worker（提供 `/api/ip`、`/api/ip-geo`、`/api/myip`、`/api/status` 与 `test.cqcet.vip/*` 路由）；若为 `test.cqcet.vip` 保留明文 HTTP，可配合 Redirect Rule `(not ssl) and (http.host ne "test.cqcet.vip")` 保持其余子域名强制 HTTPS。

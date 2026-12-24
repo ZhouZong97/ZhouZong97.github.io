@@ -1,5 +1,8 @@
 {
   "id": "contextlure",
+  "category": "AI安全",
+  "tag": "Agent 安全",
+  "readTime": "12 分钟",
   "title": "Agent 的正常历史对话，也能成为攻击武器",
   "author": "模安局",
   "publishedAt": "2026-12-15 09:28:36",
@@ -26,7 +29,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/01.webp",
+      "src": "01.webp",
       "alt": "文章配图 1"
     },
     {
@@ -97,7 +100,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/02.webp",
+      "src": "02.webp",
       "alt": "文章配图 2"
     },
     {
@@ -159,7 +162,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/03.webp",
+      "src": "03.webp",
       "alt": "文章配图 3"
     },
     {
@@ -181,7 +184,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/04.webp",
+      "src": "04.webp",
       "alt": "文章配图 4"
     },
     {
@@ -255,7 +258,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/05.webp",
+      "src": "05.webp",
       "alt": "文章配图 5"
     },
     {
@@ -330,7 +333,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/06.webp",
+      "src": "06.webp",
       "alt": "文章配图 6"
     },
     {
@@ -404,7 +407,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/07.webp",
+      "src": "07.webp",
       "alt": "文章配图 7"
     },
     {
@@ -549,7 +552,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/08.webp",
+      "src": "08.webp",
       "alt": "文章配图 8"
     },
     {
@@ -616,7 +619,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/09.webp",
+      "src": "09.webp",
       "alt": "文章配图 9"
     },
     {
@@ -718,7 +721,7 @@
     },
     {
       "type": "image",
-      "src": "./assets/images/contextlure/10.webp",
+      "src": "10.webp",
       "alt": "文章配图 10"
     },
     {
