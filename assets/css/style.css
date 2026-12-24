@@ -1227,6 +1227,34 @@ body.mask-cn-info [data-privacy~="cn"] {
   color: #fff;
 }
 
+.status-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  transition: border-color var(--transition);
+}
+
+.status-search-box:focus-within {
+  border-color: var(--accent);
+}
+
+.status-search-box input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-strong);
+  width: 100%;
+  font-size: 0.84rem;
+  font-family: inherit;
+}
+
 .status-list,
 .probe-list {
   display: grid;
@@ -1895,6 +1923,17 @@ body.mask-cn-info [data-privacy~="cn"] {
 }
 
 /* CLI Script Card */
+.cli-card-spaced {
+  margin-bottom: 16px;
+}
+
+.cli-sample-output {
+  padding: 0 16px 13px;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  word-break: break-all;
+}
+
 .cli-card {
   display: grid;
   grid-template-columns: 1.1fr 1fr;

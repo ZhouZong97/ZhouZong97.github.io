@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261224c";
+import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261224d";
 
 // Exact requested order:
 // OpenAI -> Claude -> Gemini -> Grok -> Muse -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
@@ -111,6 +111,8 @@ const CONNECTIVITY_TARGETS = [
 let probeRunId = 0;
 let activeRange = "24h"; // "24h" or "60m"
 let activeProbeRegion = "all"; // "all" | "cn" | "global"
+let officialSearchQuery = "";
+let probeSearchQuery = "";
 let latestOfficialList = [];
 let latestProbeStates = [];
 
@@ -401,8 +403,21 @@ function renderOfficialStatuses(list) {
   if (!container) return;
 
   const cols = activeRange === "60m" ? 60 : 24;
+  const q = officialSearchQuery.trim().toLowerCase();
+  const filteredList = q
+    ? list.filter((item) =>
+        `${item.name || ""} ${item.key || ""} ${item.description || ""} ${item.page || ""}`
+          .toLowerCase()
+          .includes(q)
+      )
+    : list;
 
-  container.innerHTML = list
+  if (!filteredList.length && list.length > 0) {
+    container.innerHTML = `<div class="empty-state">没有匹配的官方服务，请尝试更换搜索词。</div>`;
+    return;
+  }
+
+  container.innerHTML = filteredList
     .map((item) => {
       const mapped = mapIndicator(item.indicator, item.description);
       const bottomBlock =
@@ -518,27 +533,64 @@ function renderConnectivityProbes(states) {
   const container = document.getElementById("probe-grid");
   if (!container) return;
 
+  const q = probeSearchQuery.trim().toLowerCase();
   const groups = [
     { key: "cn", title: "中国大陆（境内）", badge: "CN" },
     { key: "global", title: "海外（境外）", badge: "OVERSEAS" },
-  ].filter((g) => activeProbeRegion === "all" || activeProbeRegion === g.key);
+  ]
+    .filter((g) => activeProbeRegion === "all" || activeProbeRegion === g.key)
+    .map((g) => ({
+      ...g,
+      items: states.filter((s) => {
+        if (s.region !== g.key) return false;
+        if (!q) return true;
+        return `${s.name || ""} ${s.host || ""} ${s.key || ""}`.toLowerCase().includes(q);
+      }),
+    }))
+    .filter((g) => !q || g.items.length > 0);
+
+  if (q && groups.length === 0) {
+    container.innerHTML = `<div class="empty-state">没有匹配的测速目标，请尝试更换搜索词或切换地区。</div>`;
+    return;
+  }
 
   container.innerHTML = groups
-    .map((g) => {
-      const items = states.filter((s) => s.region === g.key);
-      return `
+    .map(
+      (g) => `
         <div class="probe-region-block">
           <div class="probe-region-head">
             <span class="probe-region-title">${escapeHtml(g.title)}</span>
-            <span class="badge badge-neutral">${escapeHtml(g.badge)} · ${items.length} 项</span>
+            <span class="badge badge-neutral">${escapeHtml(g.badge)} · ${g.items.length} 项</span>
           </div>
           <div class="probe-list">
-            ${items.map(buildProbeItemHtml).join("")}
+            ${g.items.map(buildProbeItemHtml).join("")}
           </div>
         </div>
-      `;
-    })
+      `
+    )
     .join("");
+}
+
+export function initStatusSearchControls() {
+  const officialInput = document.getElementById("official-status-search");
+  if (officialInput) {
+    officialInput.addEventListener("input", (e) => {
+      officialSearchQuery = e.target.value || "";
+      if (latestOfficialList.length) {
+        renderOfficialStatuses(latestOfficialList);
+      }
+    });
+  }
+
+  const probeInput = document.getElementById("probe-status-search");
+  if (probeInput) {
+    probeInput.addEventListener("input", (e) => {
+      probeSearchQuery = e.target.value || "";
+      if (latestProbeStates.length) {
+        renderConnectivityProbes(latestProbeStates);
+      }
+    });
+  }
 }
 
 export function initProbeRegionSwitcher() {

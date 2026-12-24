@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224c";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261224d";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";

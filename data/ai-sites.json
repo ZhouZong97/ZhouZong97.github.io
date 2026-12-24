@@ -45,6 +45,15 @@
     "desc": "xAI 出品，结合实时社交资讯与图像生成的对话平台"
   },
   {
+    "id": "muse",
+    "name": "Muse",
+    "url": "https://muse.ai",
+    "category": "通用对话",
+    "access": "proxy",
+    "badge": "Meta AI",
+    "desc": "Meta 推出的 AI 对话与智能助手平台（muse.ai），需海外网络环境访问"
+  },
+  {
     "id": "kimi",
     "name": "Kimi 智能助手",
     "url": "https://kimi.moonshot.cn",

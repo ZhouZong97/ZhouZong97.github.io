@@ -6,14 +6,15 @@ import {
   runDnsLeakCheck,
   runIpDiagnostics,
   runMultiSourceIpChecks,
-} from "./ip-check.js?v=20261224c";
+} from "./ip-check.js?v=20261224d";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
+  initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261224c";
-import { initAiNavigation } from "./nav.js";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224c";
+} from "./ai-status.js?v=20261224d";
+import { initAiNavigation } from "./nav.js?v=20261224d";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261224d";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
@@ -115,25 +116,30 @@ function initRouter() {
 }
 
 function initCliSection() {
-  const tabs = document.getElementById("cli-mode-tabs");
-  const codeEl = document.getElementById("cli-command-code");
-  const copyBtn = document.getElementById("copy-cli-btn");
+  const bindCliBox = (tabsId, codeId, copyBtnId) => {
+    const tabs = document.getElementById(tabsId);
+    const codeEl = document.getElementById(codeId);
+    const copyBtn = document.getElementById(copyBtnId);
 
-  if (tabs && codeEl) {
-    tabs.querySelectorAll(".filter-pill").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        tabs.querySelectorAll(".filter-pill").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        codeEl.textContent = btn.dataset.cmd || "";
+    if (tabs && codeEl) {
+      tabs.querySelectorAll(".filter-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          tabs.querySelectorAll(".filter-pill").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          codeEl.textContent = btn.dataset.cmd || "";
+        });
       });
-    });
-  }
+    }
 
-  if (copyBtn && codeEl) {
-    copyBtn.addEventListener("click", () => {
-      copyText(codeEl.textContent || "");
-    });
-  }
+    if (copyBtn && codeEl) {
+      copyBtn.addEventListener("click", () => {
+        copyText(codeEl.textContent || "");
+      });
+    }
+  };
+
+  bindCliBox("cli-myip-tabs", "cli-myip-code", "copy-cli-myip-btn");
+  bindCliBox("cli-mode-tabs", "cli-command-code", "copy-cli-btn");
 }
 
 function initCopyButtons() {
@@ -158,6 +164,7 @@ function bootstrap() {
   initDeepLinkControls();
   initStatusRangeSwitcher();
   initProbeRegionSwitcher();
+  initStatusSearchControls();
   initCliSection();
   initCopyButtons();
 

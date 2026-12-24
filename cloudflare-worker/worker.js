@@ -4,6 +4,7 @@
  *   GET /health      -> Edge connectivity test & CF colo info
  *   GET /api/ip      -> Requesting client CF telemetry + optional risk DB enrichment
  *   GET /api/ip-geo  -> Cached HTTPS proxy for ip-api.com (avoids Mixed Content on HTTPS)
+ *   GET /api/myip    -> Plain-text Chinese IP + geolocation (curl https://www.cqcet.vip/api/myip)
  *   GET /api/status  -> Cached official status aggregation in exact order:
  *                       OpenAI -> Claude -> Gemini -> Grok -> Muse -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
  *
@@ -15,6 +16,83 @@
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
+
+const COUNTRY_CODE_ZH = {
+  CN: "中国",
+  HK: "中国香港",
+  TW: "中国台湾",
+  MO: "中国澳门",
+  US: "美国",
+  JP: "日本",
+  SG: "新加坡",
+  KR: "韩国",
+  GB: "英国",
+  UK: "英国",
+  DE: "德国",
+  FR: "法国",
+  NL: "荷兰",
+  CA: "加拿大",
+  AU: "澳大利亚",
+  NZ: "新西兰",
+  RU: "俄罗斯",
+  IN: "印度",
+  MY: "马来西亚",
+  TH: "泰国",
+  VN: "越南",
+  ID: "印度尼西亚",
+  PH: "菲律宾",
+  CH: "瑞士",
+  SE: "瑞典",
+  NO: "挪威",
+  FI: "芬兰",
+  DK: "丹麦",
+  IT: "意大利",
+  ES: "西班牙",
+  PL: "波兰",
+  IE: "爱尔兰",
+  BR: "巴西",
+  MX: "墨西哥",
+  AE: "阿联酋",
+  TR: "土耳其",
+  IL: "以色列",
+  UA: "乌克兰",
+  ZA: "南非",
+};
+
+function dedupeLocParts(parts) {
+  const out = [];
+  parts.forEach((p) => {
+    const clean = String(p || "").trim();
+    if (!clean) return;
+    const norm = clean.replace(/(省|市|自治区|特别行政区)$/u, "");
+    const exists = out.some(
+      (prev) => prev === clean || prev.replace(/(省|市|自治区|特别行政区)$/u, "") === norm
+    );
+    if (!exists) out.push(clean);
+  });
+  return out;
+}
+
+function localizeIspToZh(raw) {
+  let text = String(raw || "").trim();
+  if (!text) return "";
+  const rules = [
+    [/Chinanet|China Telecom(?:\s*(?:\(Group\)|Group))?|CHINATELECOM/gi, "中国电信"],
+    [/China Unicom(?:\s*(?:\(China169\)|China169|Group))?|CNCGROUP|UNICOM/gi, "中国联通"],
+    [/China Mobile(?:\s*(?:Communications(?:\s*Corporation)?|Group))?|CMNET|CMCC/gi, "中国移动"],
+    [/China Education and Research Network|CERNET/gi, "中国教育网"],
+    [/China Broadcasting Network|CBN/gi, "中国广电"],
+    [/Alibaba\s*(?:Cloud|\(China\))?|Aliyun|AliDNS/gi, "阿里云"],
+    [/Tencent\s*Cloud|DNSPod/gi, "腾讯云"],
+    [/Amazon\s*(?:Web\s*Services|Technologies,?\s*Inc\.?|\.com)|AWS/gi, "亚马逊云"],
+    [/Google\s*LLC|Google\s*Cloud/gi, "Google"],
+    [/Cloudflare(?:,?\s*Inc\.?)?/gi, "Cloudflare"],
+  ];
+  for (const [pattern, replacement] of rules) {
+    text = text.replace(pattern, replacement);
+  }
+  return text.replace(/\s{2,}/g, " ").trim();
+}
 
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "*";
@@ -254,19 +332,12 @@ async function handleIp(request, env) {
   return jsonResponse(request, payload, 200, { "Cache-Control": "no-store" });
 }
 
-async function handleIpGeo(request, ctx) {
-  const url = new URL(request.url);
-  const ip = (url.searchParams.get("ip") || request.headers.get("CF-Connecting-IP") || "").trim();
-  if (!/^[0-9a-fA-F:.]{3,45}$/.test(ip)) {
-    return jsonResponse(request, { status: "fail", message: "Invalid IP" }, 400);
-  }
-
+async function lookupIpGeoData(ip, ctx) {
   const cache = caches.default;
   const cacheKey = new Request(`https://ai-radar-internal.local/api/ip-geo/${encodeURIComponent(ip)}`);
   const cached = await cache.match(cacheKey);
   if (cached) {
-    const data = await cached.json();
-    return jsonResponse(request, data, 200, { "Cache-Control": "public, max-age=600" });
+    return await cached.json();
   }
 
   const data = await fetchJsonSafe(
@@ -275,15 +346,76 @@ async function handleIpGeo(request, ctx) {
     4500
   );
   if (!data || data.status !== "success") {
-    return jsonResponse(request, { status: "fail", message: data?.message || "Upstream unavailable" }, 502);
+    return null;
   }
 
   const toCache = new Response(JSON.stringify(data), {
     headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=600" },
   });
   ctx.waitUntil(cache.put(cacheKey, toCache));
+  return data;
+}
+
+async function handleIpGeo(request, ctx) {
+  const url = new URL(request.url);
+  const ip = (url.searchParams.get("ip") || request.headers.get("CF-Connecting-IP") || "").trim();
+  if (!/^[0-9a-fA-F:.]{3,45}$/.test(ip)) {
+    return jsonResponse(request, { status: "fail", message: "Invalid IP" }, 400);
+  }
+
+  const data = await lookupIpGeoData(ip, ctx);
+  if (!data) {
+    return jsonResponse(request, { status: "fail", message: "Upstream unavailable" }, 502);
+  }
 
   return jsonResponse(request, data, 200, { "Cache-Control": "public, max-age=600" });
+}
+
+async function handleMyIp(request, ctx) {
+  const url = new URL(request.url);
+  const queryIp = (url.searchParams.get("ip") || "").trim();
+  const headerIp = (request.headers.get("CF-Connecting-IP") || "").trim();
+  const ip = queryIp && /^[0-9a-fA-F:.]{3,45}$/.test(queryIp) ? queryIp : headerIp;
+
+  if (!ip) {
+    return new Response("无法识别当前 IP\n", {
+      status: 400,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+        ...corsHeaders(request),
+      },
+    });
+  }
+
+  const data = await lookupIpGeoData(ip, ctx);
+  let loc = "";
+  let isp = "";
+
+  if (data) {
+    const cc = String(data.countryCode || "").toUpperCase();
+    const country = data.country || COUNTRY_CODE_ZH[cc] || cc;
+    loc = dedupeLocParts([country, data.regionName, data.city]).join(" ");
+    isp = localizeIspToZh(data.isp || data.org || "");
+  } else {
+    const cf = request.cf || {};
+    const cc = String(cf.country || "").toUpperCase();
+    const country = COUNTRY_CODE_ZH[cc] || cc;
+    loc = dedupeLocParts([country, cf.region, cf.city]).join(" ");
+    isp = localizeIspToZh(cf.asOrganization || "");
+  }
+
+  const originText = [loc, isp].filter(Boolean).join("  ") || "未知";
+  const line = `当前 IP：${ip}  来自于：${originText}\n`;
+
+  return new Response(line, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...corsHeaders(request),
+    },
+  });
 }
 
 async function fetchMuseItem() {
@@ -430,6 +562,9 @@ export default {
     }
     if (url.pathname === "/api/ip-geo") {
       return handleIpGeo(request, ctx);
+    }
+    if (url.pathname === "/api/myip" || url.pathname === "/api/myip/") {
+      return handleMyIp(request, ctx);
     }
     if (url.pathname === "/api/status") {
       return handleStatus(request, ctx);
