@@ -1,7 +1,7 @@
 /**
  * AI Radar - Same-Origin Cloudflare Worker Backend
  * Endpoints:
- *   GET  /health                -> Edge connectivity test & CF colo info
+ *   GET  /api/health            -> Edge connectivity test & CF colo info
  *   GET  /api/ip                -> Requesting client CF telemetry + optional risk DB enrichment
  *   GET  /api/ip-geo            -> Cached HTTPS proxy for ip-api.com (avoids Mixed Content on HTTPS)
  *   GET  /api/myip              -> Plain-text Chinese IP + geolocation (curl https://www.cqcet.vip/api/myip)
@@ -134,15 +134,30 @@ function localizeIspToZh(raw) {
   return text.replace(/\s{2,}/g, " ").trim();
 }
 
+const ALLOWED_ORIGINS = new Set([
+  "https://www.cqcet.vip",
+  "https://cqcet.vip",
+  "https://note.cqcet.vip",
+]);
+const LOCAL_ORIGIN_RE = /^http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
+
+function isAllowedOrigin(origin) {
+  if (!origin) return false;
+  return ALLOWED_ORIGINS.has(origin) || LOCAL_ORIGIN_RE.test(origin);
+}
+
 function corsHeaders(request) {
-  const origin = request.headers.get("Origin") || "*";
-  return {
-    "Access-Control-Allow-Origin": origin,
+  const origin = request.headers.get("Origin") || "";
+  const headers = {
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
+  if (isAllowedOrigin(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
 }
 
 function jsonResponse(request, data, status = 200, extraHeaders = {}) {
@@ -1423,6 +1438,10 @@ async function handleHttpsCheck(request, ctx) {
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
+      const origin = request.headers.get("Origin") || "";
+      if (origin && !isAllowedOrigin(origin)) {
+        return new Response("Forbidden", { status: 403 });
+      }
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
@@ -1431,7 +1450,7 @@ export default {
       if (url.pathname === "/json") {
         return handleIp(request, env);
       }
-      if (url.pathname === "/health") {
+      if (url.pathname === "/health" || url.pathname === "/api/health") {
         return jsonResponse(request, { ok: true, colo: request.cf?.colo || "unknown" });
       }
       return handleMyIp(request, ctx);
@@ -1439,6 +1458,7 @@ export default {
 
     switch (url.pathname) {
       case "/health":
+      case "/api/health":
         return jsonResponse(request, { ok: true, colo: request.cf?.colo || "unknown" });
       case "/api/ip":
         return handleIp(request, env);

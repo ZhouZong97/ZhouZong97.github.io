@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231e";
-import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231e";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231f";
+import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231f";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -2051,13 +2051,6 @@ export async function runIpDiagnostics() {
 }
 
 /* ---------------- Cross Insights & v4 vs v6 Speed ---------------- */
-
-export function getLatestDetectedIps() {
-  return {
-    v4: latestExitState.v4?.ip || "",
-    v6: latestExitState.v6?.ip || "",
-  };
-}
 
 export function getAllDetectedIps() {
   const map = new Map();

@@ -174,7 +174,7 @@ check_ai_service() {
     fi
   fi
 
-  if [ -n "$match_block" ] && printf '%s' "$body" | grep -qiE "$match_block"; then
+  if [ -n "$match_block" ] && grep -qiE "$match_block" <<< "$body"; then
     printf "  %-14s: %b不支持当前地区 (HTTP %s, %sms)%b\n" "$name" "$C_RED" "$code" "$ms" "$C_RESET"
     return
   fi
@@ -363,35 +363,53 @@ check_copilot() {
   esac
 }
 
+flush_group() {
+  local prefix="$1"
+  local count="$2"
+  local i f
+  wait || true
+  for i in $(seq 1 "$count"); do
+    f=$(printf "%s/%s_%02d" "$TMP_DIR" "$prefix" "$i")
+    [ -s "$f" ] && cat "$f"
+  done
+}
+
 run_ai_suite() {
   local family="$1"
+  local p="ai_${family}"
   printf "\n%b[AI 与开发平台连通性探测 - IPv%s]%b\n" "$C_BOLD" "$family" "$C_RESET"
-  check_ai_service "$family" "ChatGPT" "https://chatgpt.com/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
-  check_ai_service "$family" "Sora" "https://sora.chatgpt.com/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
-  check_ai_service "$family" "Gemini" "https://gemini.google.com/" "unsupported|not available in your country" 1
-  check_ai_service "$family" "Claude" "https://claude.ai/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
-  check_ai_service "$family" "Grok" "https://grok.com/" "unsupported|not available in your country" 1
-  check_ai_service "$family" "Muse" "https://muse.ai/" "unsupported|not available in your country" 1
-  check_ai_service "$family" "Midjourney" "https://www.midjourney.com/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
-  check_ai_service "$family" "OpenRouter" "https://openrouter.ai/cdn-cgi/trace" "" 0
-  check_ai_service "$family" "Cursor" "https://www.cursor.com/" "" 0
-  check_ai_service "$family" "HuggingFace" "https://huggingface.co/" "" 0
-  check_ai_service "$family" "GitHub" "https://github.com/" "" 0
-  check_ai_service "$family" "Qwen" "https://chat.qwen.ai/" "" 0
-  check_ai_service "$family" "DeepSeek" "https://chat.deepseek.com/" "" 0
-  check_ai_service "$family" "Kimi" "https://kimi.moonshot.cn/" "" 0
+  check_ai_service "$family" "ChatGPT"     "https://chatgpt.com/cdn-cgi/trace"         "loc=(CN|HK|MO|RU|BY|KP|IR)"             1 > "${TMP_DIR}/${p}_01" &
+  check_ai_service "$family" "Sora"        "https://sora.chatgpt.com/cdn-cgi/trace"    "loc=(CN|HK|MO|RU|BY|KP|IR)"             1 > "${TMP_DIR}/${p}_02" &
+  check_ai_service "$family" "Gemini"      "https://gemini.google.com/"                "unsupported|not available in your country" 1 > "${TMP_DIR}/${p}_03" &
+  check_ai_service "$family" "Claude"      "https://claude.ai/cdn-cgi/trace"           "loc=(CN|HK|MO|RU|BY|KP|IR)"             1 > "${TMP_DIR}/${p}_04" &
+  check_ai_service "$family" "Grok"        "https://grok.com/"                         "unsupported|not available in your country" 1 > "${TMP_DIR}/${p}_05" &
+  check_ai_service "$family" "Muse"        "https://muse.ai/"                          "unsupported|not available in your country" 1 > "${TMP_DIR}/${p}_06" &
+  check_ai_service "$family" "Midjourney"  "https://www.midjourney.com/cdn-cgi/trace"  "loc=(CN|HK|MO|RU|BY|KP|IR)"             1 > "${TMP_DIR}/${p}_07" &
+  check_ai_service "$family" "OpenRouter"  "https://openrouter.ai/cdn-cgi/trace"       ""                                         0 > "${TMP_DIR}/${p}_08" &
+  check_ai_service "$family" "Cursor"      "https://www.cursor.com/"                   ""                                         0 > "${TMP_DIR}/${p}_09" &
+  check_ai_service "$family" "HuggingFace" "https://huggingface.co/"                   ""                                         0 > "${TMP_DIR}/${p}_10" &
+  check_ai_service "$family" "GitHub"      "https://github.com/"                       ""                                         0 > "${TMP_DIR}/${p}_11" &
+  check_ai_service "$family" "Qwen"        "https://chat.qwen.ai/"                     ""                                         0 > "${TMP_DIR}/${p}_12" &
+  check_ai_service "$family" "DeepSeek"    "https://chat.deepseek.com/"                ""                                         0 > "${TMP_DIR}/${p}_13" &
+  check_ai_service "$family" "Kimi"        "https://kimi.moonshot.cn/"                 ""                                         0 > "${TMP_DIR}/${p}_14" &
+  flush_group "$p" 14
 }
 
 run_streaming_suite() {
   local family="$1"
+  local p="st_${family}"
   printf "\n%b[流媒体与国际常用平台解锁 - IPv%s]%b\n" "$C_BOLD" "$family" "$C_RESET"
-  check_netflix "$family"
-  check_ai_service "$family" "Disney+" "https://www.disneyplus.com/" "unavailable|not available in your region|sorry, disney" 1
-  check_youtube "$family"
-  check_tiktok "$family"
-  check_copilot "$family"
-  check_ai_service "$family" "Perplexity" "https://www.perplexity.ai/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
+  check_netflix "$family"                                                                                                           > "${TMP_DIR}/${p}_01" &
+  check_ai_service "$family" "Disney+"    "https://www.disneyplus.com/"               "unavailable|not available in your region|sorry, disney" 1 > "${TMP_DIR}/${p}_02" &
+  check_youtube "$family"                                                                                                           > "${TMP_DIR}/${p}_03" &
+  check_tiktok "$family"                                                                                                            > "${TMP_DIR}/${p}_04" &
+  check_copilot "$family"                                                                                                           > "${TMP_DIR}/${p}_05" &
+  check_ai_service "$family" "Perplexity" "https://www.perplexity.ai/cdn-cgi/trace"   "loc=(CN|HK|MO|RU|BY|KP|IR)"               1 > "${TMP_DIR}/${p}_06" &
+  flush_group "$p" 6
 }
+
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
 
 run_suites_for_family() {
   local family="$1"
