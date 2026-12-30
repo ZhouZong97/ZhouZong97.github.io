@@ -1,6 +1,5 @@
 import { initThemeController } from "./theme.js";
 import {
-  getAllDetectedIpv4s,
   getIpGeoSummaryPlainText,
   getLatestDetectedIps,
   initDeepLinkControls,
@@ -11,17 +10,17 @@ import {
   runIpDiagnostics,
   runMultiSourceIpChecks,
   runV4V6SpeedComparison,
-} from "./ip-check.js?v=20261231b";
+} from "./ip-check.js?v=20261231c";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261231b";
-import { initAiNavigation } from "./nav.js?v=20261231b";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231b";
-import { activateToolTab, initToolsPage } from "./tools.js?v=20261231b";
-import { initGamingNatPage, refreshCgnatDetectedIps } from "./gaming-nat.js?v=20261231b";
+} from "./ai-status.js?v=20261231c";
+import { initAiNavigation } from "./nav.js?v=20261231c";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231c";
+import { activateToolTab, initToolsPage } from "./tools.js?v=20261231c";
+import { initGamingNatPage } from "./gaming-nat.js?v=20261231c";
 
 const DETECT_ROUTES = new Set(["ip", "tools", "ai", "gaming"]);
 
@@ -29,8 +28,8 @@ const ROUTES = {
   ip: "AI Radar · 基础网络检测（IPv4/IPv6 双栈）",
   tools: "AI Radar · 深度网络检测（环境画像 / IP 质量 / 域名 / DoH）",
   ai: "AI Radar · AI 检测与网站导航",
-  gaming: "AI Radar · 游戏延迟与 NAT / CGNAT 检测",
-  status: "AI Radar · AI 状态监测与 3次均速测速",
+  gaming: "AI Radar · 游戏延迟与 NAT 检测",
+  status: "AI Radar · 状态监测与测速",
   tutorials: "AI Radar · 实用小教程与网站说明",
   cli: "AI Radar · 终端一键脚本",
 };
@@ -145,9 +144,6 @@ function activateRoute(route, updateHash = false, subId = "") {
   if (validRoute === "tools" && subId) {
     activateToolTab(subId, { syncHash: false });
   }
-  if (validRoute === "gaming") {
-    refreshCgnatDetectedIps();
-  }
 
   const targetHash =
     (validRoute === "tutorials" || validRoute === "tools") && subId
@@ -232,8 +228,7 @@ function bootstrap() {
   initFingerprintPanel();
   initDeepLinkControls();
   initToolsPage(copyText, showToast, getLatestDetectedIps);
-  initGamingNatPage(getAllDetectedIpv4s, showToast);
-  window.addEventListener("ai-radar:ips-updated", () => refreshCgnatDetectedIps());
+  initGamingNatPage(showToast);
   initStatusRangeSwitcher();
   initProbeRegionSwitcher();
   initStatusSearchControls();

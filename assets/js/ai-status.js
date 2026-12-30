@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231b";
+import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231c";
 
 // Exact requested order:
 // OpenAI -> Claude -> Gemini -> Grok -> Muse -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
@@ -466,7 +466,6 @@ function buildProbeItemHtml(item) {
   const totalSamples = DEFAULT_CONFIG.RTT_SAMPLES;
   let level = "neutral";
   let badgeText = `测速中 (${item.attempt}/${totalSamples})`;
-  let fillPct = 0;
   let detailText = "正在采样...";
 
   const formattedSamples = item.samples.map((v) => (v === null ? "超时" : `${v}ms`));
@@ -484,13 +483,8 @@ function buildProbeItemHtml(item) {
 
     if (item.avgRtt <= 350) {
       level = "ok";
-      fillPct = Math.max(20, 100 - Math.round((item.avgRtt / 400) * 60));
-    } else if (item.avgRtt <= 1000) {
-      level = "warn";
-      fillPct = 45;
     } else {
       level = "warn";
-      fillPct = 22;
     }
     detailText = `${totalSamples}次均值 · 明细: ${formattedSamples.join(" / ")}`;
   } else {
@@ -498,15 +492,6 @@ function buildProbeItemHtml(item) {
     badgeText = `不可达 (0/${totalSamples})`;
     detailText = `${totalSamples}次均超时或被拦截`;
   }
-
-  const barColor =
-    level === "ok"
-      ? "var(--ok)"
-      : level === "warn"
-        ? "var(--warn)"
-        : level === "info"
-          ? "var(--accent)"
-          : "var(--bad)";
 
   return `
     <div class="probe-item">
@@ -519,9 +504,6 @@ function buildProbeItemHtml(item) {
         </div>
       </div>
       <div class="probe-right">
-        <div class="latency-bar" title="3次平均 RTT 相对速度">
-          <div class="latency-fill" style="width:${fillPct}%;background:${barColor}"></div>
-        </div>
         <span class="badge badge-${level} mono">${escapeHtml(badgeText)}</span>
       </div>
     </div>

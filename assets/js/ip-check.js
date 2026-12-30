@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231b";
-import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231b";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231c";
+import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231c";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -281,7 +281,7 @@ let latestDnsResolvers = [];
 let latestSummaryEntries = [];
 let latestEdgeInfo = null;
 let latestAssessment = null;
-let latestEnvSummary = { tzMatch: false, ipTz: "", webrtcLeak: false };
+let latestEnvSummary = { tzMatch: false, ipTz: "", webrtcLeak: false, webrtcHasRestricted: false };
 let latestDnsLeakStatus = "pending";
 let latestV4V6Rows = [];
 let fpPanelExpanded = false;
@@ -983,7 +983,9 @@ function computeAssessment(v4, v6, env) {
 
   if (env.webrtcLeak) {
     score -= 15;
-    chips.push("WebRTC 发现额外公网 IP (-15)");
+    chips.push("WebRTC 泄露真实/额外公网 IP (-15)");
+  } else if (env.webrtcHasRestricted) {
+    chips.push("WebRTC 暴露受限地区 IP (注意)");
   } else {
     chips.push("WebRTC 正常 (OK)");
   }
@@ -1013,13 +1015,13 @@ function computeAssessment(v4, v6, env) {
   return { score, summary, chips, unlockBadges };
 }
 
-async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
+async function renderWebRtcList(webrtc, primaryExit, geoCache, currentRunId) {
   const container = document.getElementById("env-webrtc-list");
-  if (!container) return { leak: false };
+  if (!container) return { leak: false, hasRestricted: false, publicPairs: [] };
 
   if (!webrtc.supported) {
     container.innerHTML = `<div class="muted-text" style="margin:0">当前浏览器未启用 WebRTC。</div>`;
-    return { leak: false };
+    return { leak: false, hasRestricted: false, publicPairs: [] };
   }
 
   const publicList = webrtc.publicIps.slice(0, 6);
@@ -1027,19 +1029,46 @@ async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
     publicList.map(async (ip) => ({ ip, geo: await lookupGeo(ip, geoCache, true) }))
   );
 
-  if (currentRunId !== ipRunId) return { leak: false, publicPairs: [] };
+  if (currentRunId !== ipRunId) return { leak: false, hasRestricted: false, publicPairs: [] };
 
-  const leaked = publicList.filter((ip) => !knownExitIps.has(ip));
+  const v4 = primaryExit?.v4 || null;
+  const v6 = primaryExit?.v6 || null;
+  const isOverseasExit = Boolean(v4?.cc && !RESTRICTED_COUNTRIES.has(v4.cc));
+
+  let leak = false;
+  let hasRestricted = false;
   const rows = [];
 
   publicGeoPairs.forEach(({ ip, geo }) => {
     const isV6 = ip.includes(":");
-    const isExit = knownExitIps.has(ip);
     const isCn = Boolean(geo && geo.cc === "CN");
+    const isRestricted = Boolean(geo?.cc && RESTRICTED_COUNTRIES.has(geo.cc));
+    const matchesPrimary = Boolean((v4?.ip && ip === v4.ip) || (v6?.ip && ip === v6.ip));
     const protoTag = `<span class="proto-tag ${isV6 ? "proto-v6" : "proto-v4"}">${isV6 ? "IPv6" : "IPv4"}</span>`;
-    const statusBadge = isExit
-      ? `<span class="badge badge-ok">与出口一致</span>`
-      : `<span class="badge badge-warn">额外公网地址</span>`;
+
+    let statusBadge = `<span class="badge badge-ok">与海外出口一致</span>`;
+    if (isOverseasExit) {
+      if (isRestricted) {
+        leak = true;
+        hasRestricted = true;
+        statusBadge = `<span class="badge badge-bad">${geo?.cc === "CN" ? "暴露境内真实 IP" : "暴露受限地区 IP"}</span>`;
+      } else if (!matchesPrimary) {
+        leak = true;
+        statusBadge = `<span class="badge badge-warn">额外公网地址</span>`;
+      } else {
+        statusBadge = `<span class="badge badge-ok">与海外出口一致</span>`;
+      }
+    } else if (isRestricted) {
+      hasRestricted = true;
+      if (!matchesPrimary) leak = true;
+      statusBadge = `<span class="badge badge-warn">${matchesPrimary ? "受限地区 IP" : "额外受限地址"}</span>`;
+    } else if (matchesPrimary) {
+      statusBadge = `<span class="badge badge-ok">与出口一致</span>`;
+    } else {
+      leak = true;
+      statusBadge = `<span class="badge badge-warn">额外公网地址</span>`;
+    }
+
     const geoText = geo
       ? [geo.locationLabel, geo.org].filter(Boolean).join(" · ")
       : "地区解析未知";
@@ -1083,7 +1112,7 @@ async function renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId) {
     container.innerHTML = rows.join("");
   }
 
-  return { leak: leaked.length > 0, publicPairs: publicGeoPairs };
+  return { leak, hasRestricted, publicPairs: publicGeoPairs };
 }
 
 async function runSameOriginEdgeCheck(currentRunId) {
@@ -1143,7 +1172,6 @@ async function runSameOriginEdgeCheck(currentRunId) {
     }
     renderAiEnvSnapshot();
     renderCrossInsights();
-    window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
   } catch {
     if (currentRunId !== ipRunId) return;
     latestEdgeInfo = null;
@@ -1658,7 +1686,6 @@ function renderMultiSourceList() {
 
   renderIpGeoTerminalSummary();
   syncV4V6FromMultiSource();
-  window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
 }
 
 export async function refreshSingleIpSource(key, geoCache = new Map()) {
@@ -1989,14 +2016,14 @@ export async function runIpDiagnostics() {
   );
   setText("env-lang", langs);
 
-  const knownExitIps = new Set([v4?.ip, v6?.ip, cnV4?.ip, cnV6?.ip].filter(Boolean));
-  const webrtcRes = await renderWebRtcList(webrtc, knownExitIps, geoCache, currentRunId);
+  const webrtcRes = await renderWebRtcList(webrtc, { v4, v6 }, geoCache, currentRunId);
   if (currentRunId !== ipRunId) return;
 
   latestWebRtcPublic = Array.isArray(webrtcRes?.publicPairs) ? webrtcRes.publicPairs : [];
   renderIpGeoTerminalSummary();
 
   const webrtcLeak = Boolean(webrtcRes?.leak);
+  const webrtcHasRestricted = Boolean(webrtcRes?.hasRestricted);
   const envIssues = (ipTz && !tzMatch ? 1 : 0) + (webrtcLeak ? 1 : 0);
   setBadge(
     "env-status-badge",
@@ -2008,16 +2035,16 @@ export async function runIpDiagnostics() {
     tzMatch,
     ipTz,
     webrtcLeak,
+    webrtcHasRestricted,
   });
   latestAssessment = assessment;
-  latestEnvSummary = { tzMatch, ipTz, webrtcLeak };
+  latestEnvSummary = { tzMatch, ipTz, webrtcLeak, webrtcHasRestricted };
   renderScoreGauge(assessment.score, assessment.summary, assessment.chips, assessment.unlockBadges);
   renderAiEnvSnapshot();
 
   await runSameOriginEdgeCheck(currentRunId);
   if (currentRunId !== ipRunId) return;
   await renderCrossInsights();
-  window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
 }
 
 /* ---------------- Cross Insights & v4 vs v6 Speed ---------------- */
@@ -2027,34 +2054,6 @@ export function getLatestDetectedIps() {
     v4: latestExitState.v4?.ip || "",
     v6: latestExitState.v6?.ip || "",
   };
-}
-
-export function getAllDetectedIpv4s() {
-  const map = new Map();
-  const add = (ip, label) => {
-    const clean = String(ip || "").trim();
-    if (!clean || !isValidIpv4(clean) || isUnspecifiedIp(clean)) return;
-    if (!map.has(clean)) map.set(clean, []);
-    const list = map.get(clean);
-    if (label && !list.includes(label)) list.push(label);
-  };
-
-  add(latestExitState.v4?.ip, "海外主力 IPv4");
-  add(latestCnState.v4?.ip, "境内直连 IPv4");
-  for (const src of MULTI_IP_SOURCES) {
-    const entry = multiSourceState.get(src.key);
-    if (entry?.v4?.status === "ok" && entry.v4.ip) {
-      add(entry.v4.ip, `多源 · ${src.shortTag}`);
-    }
-  }
-  for (const pair of latestWebRtcPublic) {
-    if (pair?.ip) add(pair.ip, "WebRTC 候选");
-  }
-  if (latestEdgeInfo?.ip) {
-    add(latestEdgeInfo.ip, "Cloudflare 边缘");
-  }
-
-  return Array.from(map.entries()).map(([ip, sources]) => ({ ip, sources }));
 }
 
 function renderAiEnvSnapshot({ loading = false } = {}) {
@@ -2069,7 +2068,6 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
 
   const dnsDetailEl = document.getElementById("ai-snap-dns-detail");
   const webrtcDetailEl = document.getElementById("ai-snap-webrtc-detail");
-  const tzDetailEl = document.getElementById("ai-snap-tz-detail");
   const edgeDetailEl = document.getElementById("ai-snap-edge-detail");
 
   if (!hasRunIpDiagnostics) {
@@ -2086,7 +2084,8 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
     setText("ai-snap-cn-v6", "待手动检测");
     if (dnsDetailEl) dnsDetailEl.textContent = "点击上方检测后，比对 DNS 解析出口与主力出口是否一致。";
     if (webrtcDetailEl) webrtcDetailEl.textContent = "待手动检测是否暴露额外公网地址。";
-    if (tzDetailEl) tzDetailEl.textContent = `本地时区：${browserTz} · 语言：${langs}（点击检测后比对出口时区）`;
+    setText("ai-snap-tz-line", `本地 ${browserTz}（待比对出口）`);
+    setText("ai-snap-lang-line", langs);
     if (edgeDetailEl) edgeDetailEl.textContent = "待探测 CF 边缘节点、TLS/HTTP 与 ASN 信息。";
     return;
   }
@@ -2105,7 +2104,8 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
     setText("ai-snap-cn-v6", "正在探测...");
     if (dnsDetailEl) dnsDetailEl.textContent = "正在通过随机子域名探测 DNS 解析出口...";
     if (webrtcDetailEl) webrtcDetailEl.textContent = "正在收集 ICE 候选地址...";
-    if (tzDetailEl) tzDetailEl.textContent = `本地时区：${browserTz} · 语言：${langs}`;
+    setText("ai-snap-tz-line", `本地 ${browserTz}（正在比对出口...）`);
+    setText("ai-snap-lang-line", langs);
     if (edgeDetailEl) edgeDetailEl.textContent = "正在请求 Cloudflare 边缘观测接口...";
     return;
   }
@@ -2176,38 +2176,48 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
   }
 
   // 4. WebRTC
-  if (latestEnvSummary.webrtcLeak) {
-    setBadge("ai-snap-webrtc-badge", "有额外公网 IP", "warn");
+  if (latestWebRtcPublic.length === 0) {
+    setBadge("ai-snap-webrtc-badge", "安全 / 未暴露", "ok");
+    if (webrtcDetailEl) webrtcDetailEl.textContent = "未暴露公网 WebRTC 候选地址（安全）。";
   } else {
-    setBadge("ai-snap-webrtc-badge", "正常", "ok");
-  }
-  if (webrtcDetailEl) {
-    if (latestWebRtcPublic.length) {
-      const chips = latestWebRtcPublic
-        .slice(0, 3)
-        .map(({ ip, geo }) => {
-          const isCn = geo?.cc === "CN";
-          const loc = geo?.cc ? translateCountryCodeToZh(geo.cc) : "";
-          return `<code class="mono" data-privacy="${isCn ? "ip cn" : "ip"}">${escapeHtml(ip)}</code>${loc ? `(${escapeHtml(loc)})` : ""}`;
-        })
-        .join("、");
-      webrtcDetailEl.innerHTML = `${latestEnvSummary.webrtcLeak ? "发现非主力公网候选：" : "公网候选与出口一致："}${chips}`;
+    const chips = latestWebRtcPublic
+      .slice(0, 3)
+      .map(({ ip, geo }) => {
+        const isCn = geo?.cc === "CN";
+        const loc = geo?.cc ? translateCountryCodeToZh(geo.cc) : "";
+        return `<code class="mono" data-privacy="${isCn ? "ip cn" : "ip"}">${escapeHtml(ip)}</code>${loc ? `(${escapeHtml(loc)})` : ""}`;
+      })
+      .join("、");
+    if (latestEnvSummary.webrtcLeak) {
+      setBadge("ai-snap-webrtc-badge", "泄露真实 IP", "bad");
+      if (webrtcDetailEl) {
+        webrtcDetailEl.innerHTML = `WebRTC 绕过代理暴露境内/额外公网 IP：${chips}，境外 AI 站点可能识别真实所在地。`;
+      }
+    } else if (latestEnvSummary.webrtcHasRestricted) {
+      setBadge("ai-snap-webrtc-badge", "存在地区风险", "warn");
+      if (webrtcDetailEl) {
+        webrtcDetailEl.innerHTML = `WebRTC 暴露受限地区公网 IP：${chips}，访问境外 AI 服务存在风控风险。`;
+      }
     } else {
-      webrtcDetailEl.textContent = "未暴露公网 WebRTC 候选地址（安全）。";
+      setBadge("ai-snap-webrtc-badge", "与海外出口一致", "ok");
+      if (webrtcDetailEl) {
+        webrtcDetailEl.innerHTML = `公网候选与海外出口一致：${chips}`;
+      }
     }
   }
 
   // 5. Timezone & Language
   if (!latestEnvSummary.ipTz) {
     setBadge("ai-snap-tz-badge", "缺少对照", "neutral");
-    if (tzDetailEl) tzDetailEl.textContent = `本地时区：${browserTz} · 语言：${langs}（未能获取出口时区）`;
+    setText("ai-snap-tz-line", `本地 ${browserTz}（未获取出口时区）`);
   } else if (latestEnvSummary.tzMatch) {
     setBadge("ai-snap-tz-badge", "一致", "ok");
-    if (tzDetailEl) tzDetailEl.textContent = `浏览器与出口均为 ${browserTz} · 首选语言：${langs}`;
+    setText("ai-snap-tz-line", `一致 · ${browserTz}`);
   } else {
     setBadge("ai-snap-tz-badge", "不一致", "warn");
-    if (tzDetailEl) tzDetailEl.textContent = `浏览器：${browserTz} ≠ 出口：${latestEnvSummary.ipTz} · 语言：${langs}`;
+    setText("ai-snap-tz-line", `浏览器 ${browserTz} ≠ 出口 ${latestEnvSummary.ipTz}`);
   }
+  setText("ai-snap-lang-line", langs);
 
   // 6. Cloudflare Edge
   if (latestEdgeInfo && (latestEdgeInfo.colo || latestEdgeInfo.ip)) {
@@ -2230,11 +2240,11 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
     (v4Restricted ? 1 : 0) +
     (v6Mismatch ? 1 : 0) +
     (latestDnsLeakStatus === "leak" ? 1 : 0) +
-    (latestEnvSummary.webrtcLeak ? 1 : 0) +
+    (latestEnvSummary.webrtcLeak || latestEnvSummary.webrtcHasRestricted ? 1 : 0) +
     (latestEnvSummary.ipTz && !latestEnvSummary.tzMatch ? 1 : 0);
   if (warnCount === 0) {
     setBadge("ai-snap-badge", "关键项全部正常", "ok");
-  } else if (v4Restricted) {
+  } else if (v4Restricted || latestEnvSummary.webrtcLeak) {
     setBadge("ai-snap-badge", `发现 ${warnCount} 项风险`, "bad");
   } else {
     setBadge("ai-snap-badge", `发现 ${warnCount} 项差异`, "warn");
@@ -2430,9 +2440,15 @@ async function renderCrossInsights() {
 
   if (latestEnvSummary.webrtcLeak) {
     findings.push({
+      level: "bad",
+      title: "WebRTC 泄露了真实/额外公网 IP",
+      desc: "浏览器 WebRTC 绕过海外代理暴露了境内或非主力公网 IP，境外 AI 站点可能据此识别真实所在地。建议在浏览器或扩展中限制 WebRTC 候选地址。",
+    });
+  } else if (latestEnvSummary.webrtcHasRestricted) {
+    findings.push({
       level: "warn",
-      title: "WebRTC 探测到额外公网地址",
-      desc: "浏览器可能向站点暴露了真实公网 IP，可在浏览器隐私设置或扩展中限制 WebRTC 候选地址。",
+      title: "WebRTC 暴露了受限地区公网 IP",
+      desc: "当前 WebRTC 候选地址位于受限地区，访问境外 AI 服务时存在风控与拦截风险。",
     });
   }
 

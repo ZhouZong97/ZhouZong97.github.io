@@ -1,9 +1,8 @@
-import { escapeHtml } from "./config.js?v=20261231b";
+import { escapeHtml } from "./config.js?v=20261231c";
 
-// 5 distinct-IP public STUN servers verified reachable via UDP
+// 4 distinct-IP public STUN servers verified reachable via UDP
 const STUN_SERVERS = [
   { key: "miwifi", name: "MiWiFi · 国内", url: "stun:stun.miwifi.com:3478" },
-  { key: "qq", name: "QQ · 国内", url: "stun:stun.qq.com:3478" },
   { key: "bilibili", name: "Bilibili · 国内", url: "stun:stun.chat.bilibili.com:3478" },
   { key: "cloudflare", name: "Cloudflare · 全球", url: "stun:stun.cloudflare.com:3478" },
   { key: "google", name: "Google · 全球", url: "stun:stun.l.google.com:19302" },
@@ -69,9 +68,6 @@ const GAME_GROUPS = [
 ];
 
 let toastFn = () => {};
-let getAllDetectedIpv4sFn = () => [];
-let latestStunIps = []; // [{ ip, source }]
-let latestSelectedRefIp = "";
 let gamingAllRunning = false;
 let activeGameRegion = "all";
 let latestGameResults = new Map(); // group -> results[]
@@ -80,22 +76,6 @@ function isIpv4(ip) {
   const parts = String(ip || "").trim().split(".");
   if (parts.length !== 4) return false;
   return parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) >= 0 && Number(p) <= 255);
-}
-
-function ipToNum(ip) {
-  return ip.split(".").reduce((acc, oct) => ((acc << 8) + Number(oct)) >>> 0, 0);
-}
-
-function isCgnatIpv4(ip) {
-  if (!isIpv4(ip)) return false;
-  const n = ipToNum(ip);
-  return n >= 1681915904 && n <= 1686110207; // 100.64.0.0/10
-}
-
-function isPrivateRfc1918(ip) {
-  if (!isIpv4(ip)) return false;
-  const [a, b] = ip.split(".").map(Number);
-  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
 
 function isUnspecifiedIp(ip) {
@@ -242,168 +222,13 @@ function renderNatVerdict(res) {
       </div>
     </div>
   `;
-
-  renderCgnatHeuristics(res);
 }
 
-function collectCombinedIpv4Options() {
-  const map = new Map();
-  const push = (ip, source) => {
-    const clean = String(ip || "").trim();
-    if (!isIpv4(clean) || isUnspecifiedIp(clean)) return;
-    if (!map.has(clean)) map.set(clean, []);
-    const list = map.get(clean);
-    if (source && !list.includes(source)) list.push(source);
-  };
-
-  for (const item of latestStunIps) {
-    push(item.ip, item.source);
-  }
-  const external = getAllDetectedIpv4sFn();
-  if (Array.isArray(external)) {
-    for (const entry of external) {
-      if (!entry?.ip) continue;
-      for (const s of entry.sources || ["已探测 IP"]) {
-        push(entry.ip, s);
-      }
-    }
-  }
-  return Array.from(map.entries()).map(([ip, sources]) => ({ ip, sources }));
-}
-
-export function refreshCgnatDetectedIps() {
-  const chipsEl = document.getElementById("cgnat-ip-chips");
-  if (!chipsEl) return;
-
-  const options = collectCombinedIpv4Options();
-  if (!options.length) {
-    chipsEl.innerHTML = `<span class="muted-text" style="font-size:0.84rem">暂无已探测 IPv4 地址（请先点击右上角一键检测，或前往「基础网络检测」手动探测）。</span>`;
-    return;
-  }
-
-  if (!latestSelectedRefIp || !options.some((o) => o.ip === latestSelectedRefIp)) {
-    latestSelectedRefIp = options[0].ip;
-  }
-
-  chipsEl.innerHTML = options
-    .map((o) => {
-      const isActive = o.ip === latestSelectedRefIp;
-      return `
-      <button type="button" class="cgnat-ip-chip${isActive ? " active" : ""}" data-select-ip="${escapeHtml(o.ip)}" aria-pressed="${isActive ? "true" : "false"}">
-        <span class="cgnat-ip-check" aria-hidden="true">${isActive ? "✓" : ""}</span>
-        <span class="cgnat-ip-body">
-          <code class="mono">${escapeHtml(o.ip)}</code>
-          <span class="cgnat-ip-src">${escapeHtml(o.sources.join(" / "))}</span>
-        </span>
-      </button>`;
-    })
-    .join("");
-
-  chipsEl.querySelectorAll("[data-select-ip]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      latestSelectedRefIp = btn.dataset.selectIp || "";
-      chipsEl.querySelectorAll(".cgnat-ip-chip").forEach((c) => {
-        const active = c.dataset.selectIp === latestSelectedRefIp;
-        c.classList.toggle("active", active);
-        c.setAttribute("aria-pressed", active ? "true" : "false");
-        const check = c.querySelector(".cgnat-ip-check");
-        if (check) check.textContent = active ? "✓" : "";
-      });
-      inspectSelectedIpv4();
-    });
-  });
-}
-
-function inspectSelectedIpv4() {
-  const out = document.getElementById("cgnat-compare-result");
-  if (!out) return;
-  const ip = (latestSelectedRefIp || "").trim();
-  if (!isIpv4(ip)) {
-    toastFn("请先点击上方按钮选择一个已探测的 IPv4 地址");
-    return;
-  }
-  latestSelectedRefIp = ip;
-  if (isCgnatIpv4(ip)) {
-    out.innerHTML = `<div class="insight-item insight-bad"><strong>选中 IP 属于运营商级 CGNAT 段（RFC 6598）</strong><p><code>${escapeHtml(ip)}</code> 位于 <code>100.64.0.0/10</code>，无独立公网 IPv4。</p></div>`;
-  } else if (isPrivateRfc1918(ip)) {
-    out.innerHTML = `<div class="insight-item insight-warn"><strong>选中 IP 属于局域网私有地址（RFC 1918）</strong><p><code>${escapeHtml(ip)}</code> 为内网地址，说明存在局域网或双层 NAT 转发。</p></div>`;
-  } else {
-    out.innerHTML = `<div class="insight-item insight-ok"><strong>选中 IP 属于公网 IPv4 地址段</strong><p>已选定 <code>${escapeHtml(ip)}</code> 作为当前对照基准。若要 100% 确诊不是运营商共享公网出口（CGNAT），请在下方输入框填写路由器 WAN 口 IP 点击「本地比对」。</p></div>`;
-  }
-}
-
-function renderCgnatHeuristics(res) {
-  const box = document.getElementById("cgnat-heuristic-box");
-  if (!box) return;
-
-  const hints = [];
-  if (res.cgnatCandidateFound) {
-    hints.push({ level: "bad", text: "WebRTC 候选中直接出现 RFC 6598 地址（100.64.0.0/10），高度确认处于运营商级 CGNAT。" });
-  }
-  if (res.multiExit) {
-    hints.push({ level: "warn", text: `不同 STUN 节点观测到多个公网 IPv4（${res.distinctIps.join("、")}），可能存在多出口 CGNAT 或代理分流。` });
-  }
-  if (res.kind === "symmetric") {
-    hints.push({ level: "warn", text: "当前为对称型 NAT4，在国内宽带环境中通常伴随 CGNAT 或「光猫 + 路由器」双层 NAT。" });
-  }
-  if (res.kind === "cone" && !res.cgnatCandidateFound && !res.multiExit) {
-    hints.push({ level: "info", text: "映射特征为锥形（未见明显的 100.64 段或 IP 漂移）。可在下方选择任意已探测 IP 并填入路由器 WAN 口 IP 做 100% 确诊。" });
-  }
-  if (res.ipv6Public.length) {
-    hints.push({ level: "ok", text: "检测到公网 IPv6 地址，即使 IPv4 为 CGNAT，仍可通过 IPv6 直连访问 NAS 或 P2P。" });
-  }
-
-  box.innerHTML = hints.length
-    ? hints.map((h) => `<div class="insight-item insight-${h.level}"><p>${escapeHtml(h.text)}</p></div>`).join("")
-    : `<div class="muted-text">已完成启发式排查，请在下方选择对照 IP 或填入路由器 WAN 口 IP。</div>`;
-}
-
-function runWanIpComparison() {
-  const input = document.getElementById("cgnat-wan-input");
-  const out = document.getElementById("cgnat-compare-result");
-  if (!input || !out) return;
-  const wanIp = input.value.trim();
-  if (!isIpv4(wanIp)) {
-    toastFn("请输入有效的路由器 WAN 口 IPv4 地址");
-    return;
-  }
-
-  const refPublic = (latestSelectedRefIp || "").trim();
-  let cls = "info";
-  let title = "";
-  let desc = "";
-
-  if (isCgnatIpv4(wanIp)) {
-    cls = "bad";
-    title = "100% 确诊：运营商级 CGNAT 大内网（RFC 6598）";
-    desc = `WAN 口 IP ${wanIp} 位于 100.64.0.0/10 共享地址段，无独立公网 IPv4。如需外网访问 NAS，可使用 IPv6、Cloudflare Tunnel 或向运营商申请公网 IPv4。`;
-  } else if (isPrivateRfc1918(wanIp)) {
-    cls = "warn";
-    title = "100% 确诊：局域网私有地址（存在双层 NAT）";
-    desc = `WAN 口 IP ${wanIp} 属于内网段，说明上级光猫或主路由仍在做路由拨号。建议将光猫改为桥接模式（Bridge）由主路由拨号，或开启 DMZ。`;
-  } else if (refPublic && wanIp === refPublic) {
-    cls = "ok";
-    title = "100% 确诊：独立真公网 IPv4";
-    desc = `路由器 WAN 口 IP（${wanIp}）与选中的公网出口完全一致，你拥有独立公网 IPv4！`;
-  } else if (refPublic && wanIp !== refPublic) {
-    cls = "warn";
-    title = "公网 IPv4 与所选出口不一致";
-    desc = `路由器 WAN 口为公网地址 ${wanIp}，而你选中的对照出口为 ${refPublic}。通常说明该出口走了代理/VPN、旁路由或多拨分流（可切换上方按钮中的境内直连 IP 再比对）。`;
-  } else {
-    cls = "info";
-    title = "WAN 口为公网 IPv4 段（建议先执行检测获取对照 IP）";
-    desc = `${wanIp} 不属于 RFC 1918 / RFC 6598 内网段。请先点击上方一键检测获取已探测 IP 后再比对。`;
-  }
-
-  out.innerHTML = `<div class="insight-item insight-${cls}"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(desc)}</p></div>`;
-}
-
-// Probe A: single shared socket with all 5 STUN servers to test RFC 3489/5780 mapping behavior
+// Probe A: single shared socket with all 4 STUN servers to test RFC 3489/5780 mapping behavior
 async function probeSharedSocket(logEl, elapsed) {
   const byLocalPort = new Map();
   const allPublicV4 = new Set();
   const ipv6Public = new Set();
-  let cgnatCandidateFound = false;
   let srflxCount = 0;
 
   let pc;
@@ -439,10 +264,6 @@ async function probeSharedSocket(logEl, elapsed) {
         const parsed = parseCandidateLine(ev.candidate.candidate || "", ev.candidate.url || "");
         if (!parsed || isUnspecifiedIp(parsed.address)) return;
 
-        if (isCgnatIpv4(parsed.address)) {
-          cgnatCandidateFound = true;
-          appendNatLog(logEl, "CGNAT", `发现 RFC 6598 地址 ${parsed.address}:${parsed.port}`, elapsed());
-        }
         if (isPublicIpv6(parsed.address)) {
           ipv6Public.add(parsed.address);
           appendNatLog(logEl, "IPV6", `发现公网 IPv6 地址 ${parsed.address}`, elapsed());
@@ -479,7 +300,7 @@ async function probeSharedSocket(logEl, elapsed) {
     }
   }
 
-  return { byLocalPort, allPublicV4, ipv6Public, cgnatCandidateFound, srflxCount };
+  return { byLocalPort, allPublicV4, ipv6Public, srflxCount };
 }
 
 // Probe B: independent single-STUN reachability check (bypasses RFC 8445 same-PC deduplication)
@@ -552,7 +373,7 @@ async function probeSingleStunNode(server, logEl, elapsed) {
   }
 }
 
-export async function runNatAndCgnatCheck() {
+export async function runNatCheck() {
   if (typeof RTCPeerConnection === "undefined") {
     const box = document.getElementById("nat-result");
     if (box) {
@@ -565,7 +386,7 @@ export async function runNatAndCgnatCheck() {
   const resultEl = document.getElementById("nat-result");
   if (logEl) logEl.innerHTML = "";
   if (resultEl) {
-    resultEl.innerHTML = `<div class="empty-state">正在执行双阶段 NAT 交叉探测（共享 Socket 映射 + 5 节点独立可达性校验）...</div>`;
+    resultEl.innerHTML = `<div class="empty-state">正在执行双阶段 NAT 交叉探测（共享 Socket 映射 + 4 节点独立可达性校验）...</div>`;
   }
 
   const t0 = performance.now();
@@ -578,20 +399,6 @@ export async function runNatAndCgnatCheck() {
   ]);
 
   const okNodes = independentList.filter((n) => n.ok);
-  const allPublicV4 = new Set(shared.allPublicV4);
-  latestStunIps = [];
-  for (const n of okNodes) {
-    allPublicV4.add(n.ip);
-    latestStunIps.push({ ip: n.ip, source: `STUN (${n.name})` });
-  }
-  if (!latestStunIps.length && shared.allPublicV4.size) {
-    for (const ip of shared.allPublicV4) {
-      latestStunIps.push({ ip, source: "STUN 共享映射" });
-    }
-  }
-
-  const distinctIps = Array.from(allPublicV4);
-  const multiExit = distinctIps.length >= 2;
 
   let primaryLocalPort = 0;
   let primaryObs = [];
@@ -670,12 +477,7 @@ export async function runNatAndCgnatCheck() {
     ipv6Public: Array.from(shared.ipv6Public),
     elapsedMs: elapsed(),
     independentOk: okNodes.length,
-    cgnatCandidateFound: shared.cgnatCandidateFound,
-    multiExit,
-    distinctIps,
   });
-
-  refreshCgnatDetectedIps();
 }
 
 /* ---------------- Game & Region Latency Benchmark (CN vs Global) ---------------- */
@@ -822,10 +624,10 @@ export async function runGamingPageAll() {
     btn.disabled = true;
     btn.textContent = "检测中...";
   }
-  toastFn("已开始 NAT、CGNAT 与游戏延迟全量检测");
+  toastFn("已开始 NAT 与游戏延迟全量检测");
 
   try {
-    await Promise.all([runNatAndCgnatCheck(), runGameLatencyBenchmark()]);
+    await Promise.all([runNatCheck(), runGameLatencyBenchmark()]);
     toastFn("游戏与 NAT 全量检测完成");
   } finally {
     gamingAllRunning = false;
@@ -836,16 +638,10 @@ export async function runGamingPageAll() {
   }
 }
 
-export function initGamingNatPage(getAllDetectedIpv4s, onToast) {
-  getAllDetectedIpv4sFn = getAllDetectedIpv4s || (() => []);
+export function initGamingNatPage(onToast) {
   toastFn = onToast || (() => {});
 
   document.getElementById("start-gaming-all-btn")?.addEventListener("click", runGamingPageAll);
-
-  document.getElementById("cgnat-compare-btn")?.addEventListener("click", runWanIpComparison);
-  document.getElementById("cgnat-wan-input")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") runWanIpComparison();
-  });
 
   document.querySelectorAll("#game-region-switcher .range-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -856,6 +652,4 @@ export function initGamingNatPage(getAllDetectedIpv4s, onToast) {
       renderGamePingGrid();
     });
   });
-
-  refreshCgnatDetectedIps();
 }

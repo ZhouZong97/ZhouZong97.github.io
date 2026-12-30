@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231b";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231c";
 
 const TOOL_TABS = new Set(["env-deep", "ip-quality", "dig", "dns"]);
 
