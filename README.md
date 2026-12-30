@@ -24,7 +24,7 @@
 - **中美双栈多源测速、DNS 泄露与终端视图**：内置 2 个中国源（樱花落、DDNSPod）+ 2 个美国/海外源（Cloudflare、ident.me）各自并发测 IPv4 + IPv6 归属地与耗时；支持随机子域名 DNS 泄露检测、全中文终端汇总视图（可一键复制），以及一键跳转 Scamalytics / BGP Toolkit / Whoer / Ping0.cc 深度检测。
 - **AI 官方状态与分区域连通测速（`#/status`）**：按 `OpenAI → Claude → Gemini → Grok → Muse → GitHub → Cloudflare → Qwen → DeepSeek → Kimi` 顺序展示官方状态与 24 小时 / 60 分钟时间轴（其中 Muse / DeepSeek / Qwen 受限于官方未开放公共历史 JSON 或跨域/超时策略，展示实时可达性或官网直达），右侧按「中国大陆（境内）/ 海外（境外）」分组实测 3 次平均 RTT（含 Muse），两侧均支持即时搜索过滤。
 - **AI 网站导航与实用教程（`#/nav`、`#/tutorials`）**：收录 28 个常用站点（含 Muse，支持搜索与直连/海外筛选）及左侧默认折叠的实用教程与 AI 安全专栏。
-- **终端一行查 IP 与解锁脚本（`#/cli`）**：支持直接运行 `curl test.cqcet.vip`（及 `-4` / `-6` / `-:` 双栈查询）返回纯文本中文 IP 与归属地，并内置免 Root 的 [check.sh](./check.sh) 检测脚本（支持 `-M 4` / `-M 6` / `-A` 仅 AI / `-S` 仅流媒体，覆盖 9 个 AI + 6 个流媒体/国际平台）。
+- **终端脚本（`#/cli`）**：支持直接运行 `curl test.cqcet.vip`（及 `-4` / `-6` / `-:` 双栈查询）返回纯文本中文 IP 与归属地；内置免 Root 的 [check.sh](./check.sh) 检测脚本（支持 `-M 4` / `-M 6` / `-A` / `-S`，覆盖 **14 个主流 AI / 开发平台 + 6 个流媒体/国际平台**并显示识别地区与耗时），以及独立 [nat.sh](./nat.sh) 脚本（原生 UDP STUN RFC 3489 精准区分 **NAT1–NAT4**）。
 
 ## 部署与使用
 
@@ -38,8 +38,11 @@ curl test.cqcet.vip
 # 跨平台同时查 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4；Win PowerShell 把 curl 改为 curl.exe）
 curl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip
 
-# 终端 AI 与流媒体地区解锁检测（支持 -M 4 / -M 6 / -A / -S）
+# 终端 AI 与流媒体地区解锁检测（支持 -M 4 / -M 6 / -A / -S；14 AI/开发 + 6 流媒体）
 bash <(curl -Ls https://www.cqcet.vip/check.sh)
+
+# 终端精准 NAT1–NAT4 检测（原生 UDP STUN RFC 3489，免 Root）
+bash <(curl -Ls https://www.cqcet.vip/nat.sh)
 
 # 干跑测试每日免费 IPv4 黑名单分片编译
 python3 scripts/sync_ip_lists.py --dry-run

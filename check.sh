@@ -74,6 +74,11 @@ is_restricted_cc() {
   esac
 }
 
+format_ms() {
+  local sec="${1:-0}"
+  awk -v s="$sec" 'BEGIN { printf "%d", s * 1000 }'
+}
+
 is_real_ipv6_remote() {
   local rip="$1"
   [ -n "$rip" ] || return 1
@@ -139,11 +144,14 @@ check_ai_service() {
   local match_block="$4"
   local geo_sensitive="${5:-0}"
 
-  local resp code remote_ip body stack_cc
-  resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -w "\nHTTP_CODE:%{http_code}\nREMOTE_IP:%{remote_ip}" "$url" 2>/dev/null || true)
+  local resp code remote_ip time_total ms body stack_cc loc
+  resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -w "\nHTTP_CODE:%{http_code}\nREMOTE_IP:%{remote_ip}\nTIME_TOTAL:%{time_total}" "$url" 2>/dev/null || true)
   code=$(printf '%s\n' "$resp" | sed -n 's/^HTTP_CODE://p' | tail -n 1)
   remote_ip=$(printf '%s\n' "$resp" | sed -n 's/^REMOTE_IP://p' | tail -n 1)
-  body=$(printf '%s\n' "$resp" | sed -e '/^HTTP_CODE:/d' -e '/^REMOTE_IP:/d')
+  time_total=$(printf '%s\n' "$resp" | sed -n 's/^TIME_TOTAL://p' | tail -n 1)
+  body=$(printf '%s\n' "$resp" | sed -e '/^HTTP_CODE:/d' -e '/^REMOTE_IP:/d' -e '/^TIME_TOTAL:/d')
+  ms=$(format_ms "${time_total:-0}")
+  loc=$(printf '%s\n' "$body" | sed -n 's/^loc=\([A-Z][A-Z]\).*/\1/p' | sed -n '1p')
 
   if [ -z "$code" ] || [ "$code" = "000" ]; then
     printf "  %-14s: %b不可达 / 连接超时%b\n" "$name" "$C_RED" "$C_RESET"
@@ -155,26 +163,37 @@ check_ai_service() {
     return
   fi
 
+  if [ -n "$loc" ]; then
+    if [ "$geo_sensitive" = "1" ] && is_restricted_cc "$loc"; then
+      printf "  %-14s: %b不支持当前地区 (识别地区: %s, %sms)%b\n" "$name" "$C_RED" "$loc" "$ms" "$C_RESET"
+      return
+    fi
+    if [ "$code" = "200" ] || [ "$code" = "301" ] || [ "$code" = "302" ]; then
+      printf "  %-14s: %b可访问 (识别地区: %s, %sms)%b\n" "$name" "$C_GREEN" "$loc" "$ms" "$C_RESET"
+      return
+    fi
+  fi
+
   if [ -n "$match_block" ] && printf '%s' "$body" | grep -qiE "$match_block"; then
-    printf "  %-14s: %b不支持当前地区 (HTTP %s)%b\n" "$name" "$C_RED" "$code" "$C_RESET"
+    printf "  %-14s: %b不支持当前地区 (HTTP %s, %sms)%b\n" "$name" "$C_RED" "$code" "$ms" "$C_RESET"
     return
   fi
 
   stack_cc=$(get_stack_cc "$family")
   if [ "$geo_sensitive" = "1" ] && is_restricted_cc "$stack_cc"; then
-    printf "  %-14s: %b不支持当前地区（出口 %s，HTTP %s）%b\n" "$name" "$C_RED" "$stack_cc" "$code" "$C_RESET"
+    printf "  %-14s: %b不支持当前地区（出口 %s，HTTP %s, %sms）%b\n" "$name" "$C_RED" "$stack_cc" "$code" "$ms" "$C_RESET"
     return
   fi
 
   case "$code" in
     200|301|302)
-      printf "  %-14s: %b可访问 (HTTP %s)%b\n" "$name" "$C_GREEN" "$code" "$C_RESET"
+      printf "  %-14s: %b可访问 (HTTP %s, %sms)%b\n" "$name" "$C_GREEN" "$code" "$ms" "$C_RESET"
       ;;
     403)
-      printf "  %-14s: %b可连通（触发 WAF / 人机验证，HTTP 403，浏览器通常可正常打开）%b\n" "$name" "$C_YELLOW" "$C_RESET"
+      printf "  %-14s: %b可连通（触发 WAF / 人机验证，HTTP 403, %sms，浏览器通常可正常打开）%b\n" "$name" "$C_YELLOW" "$ms" "$C_RESET"
       ;;
     *)
-      printf "  %-14s: %b异常状态 (HTTP %s)%b\n" "$name" "$C_YELLOW" "$code" "$C_RESET"
+      printf "  %-14s: %b异常状态 (HTTP %s, %sms)%b\n" "$name" "$C_YELLOW" "$code" "$ms" "$C_RESET"
       ;;
   esac
 }
@@ -346,12 +365,17 @@ check_copilot() {
 
 run_ai_suite() {
   local family="$1"
-  printf "\n%b[AI 平台连通性探测 - IPv%s]%b\n" "$C_BOLD" "$family" "$C_RESET"
+  printf "\n%b[AI 与开发平台连通性探测 - IPv%s]%b\n" "$C_BOLD" "$family" "$C_RESET"
   check_ai_service "$family" "ChatGPT" "https://chatgpt.com/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
+  check_ai_service "$family" "Sora" "https://sora.chatgpt.com/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
   check_ai_service "$family" "Gemini" "https://gemini.google.com/" "unsupported|not available in your country" 1
   check_ai_service "$family" "Claude" "https://claude.ai/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
   check_ai_service "$family" "Grok" "https://grok.com/" "unsupported|not available in your country" 1
   check_ai_service "$family" "Muse" "https://muse.ai/" "unsupported|not available in your country" 1
+  check_ai_service "$family" "Midjourney" "https://www.midjourney.com/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
+  check_ai_service "$family" "OpenRouter" "https://openrouter.ai/cdn-cgi/trace" "" 0
+  check_ai_service "$family" "Cursor" "https://www.cursor.com/" "" 0
+  check_ai_service "$family" "HuggingFace" "https://huggingface.co/" "" 0
   check_ai_service "$family" "GitHub" "https://github.com/" "" 0
   check_ai_service "$family" "Qwen" "https://chat.qwen.ai/" "" 0
   check_ai_service "$family" "DeepSeek" "https://chat.deepseek.com/" "" 0

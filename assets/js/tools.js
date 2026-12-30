@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231d";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231e";
 
 const TOOL_TABS = new Set(["env-deep", "ip-quality", "dig", "dns"]);
 const STREAMING_BLOCKED_CC = new Set(["CN", "RU", "KP", "IR", "SY", "CU", "BY"]);

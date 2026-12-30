@@ -18,8 +18,10 @@ jobs:
 
       - name: Check shell script syntax and ShellCheck
         run: |
-          bash -n check.sh
-          shellcheck check.sh
+          for f in *.sh; do
+            bash -n "$f"
+            shellcheck "$f"
+          done
 
       - name: Check JavaScript syntax
         run: |

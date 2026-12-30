@@ -16,7 +16,7 @@
         "AI 检测（#/ai）：集中展示 AI 环境可用度评分（0–100 仪表盘）、AI 访问关键环境速览（境内外双栈 IP、DNS 泄露、WebRTC 3 行风险评估、时区/语言两行对照、Cloudflare 边缘观测）、边缘安全与深度风控检测及跨项综合发现。",
         "AI 导航（#/nav）：独立顶层页面，收录 28 个常用 AI 网站（含 Muse），支持按分类、关键词与直连/海外筛选。",
         "游戏 & NAT（#/gaming）：右上角一键检测全部内容——双阶段 WebRTC STUN 探测（4 节点交叉校验），以及区分境内/境外的游戏平台与区服延迟测速。",
-        "终端脚本（#/cli）：独立页面，支持一行 curl test.cqcet.vip 返回纯文本中文 IP 与归属地，并提供免 Root 的 check.sh（9 个 AI + 6 个流媒体/国际平台解锁检测，支持 -A / -S / -M 4 / -M 6）。",
+        "终端脚本（#/cli）：独立页面，支持一行 curl test.cqcet.vip 返回纯文本中文 IP 与归属地；提供免 Root 的 check.sh（14 个 AI / 开发平台 + 6 个流媒体/国际平台，支持 -A / -S / -M 4 / -M 6 并显示识别地区与耗时），以及独立 nat.sh 脚本精准检测 NAT1–NAT4。",
         "多源测速、DNS 泄露与深度入口：内置 2 个中国源（樱花落、DDNSPod）+ 2 个美国/海外源（Cloudflare、ident.me）各自并发测 IPv4 与 IPv6 归属地及耗时；附带随机子域名 DNS 泄露检测、全中文终端汇总视图（可一键复制），以及 Scamalytics / BGP Toolkit / Whoer / Ping0.cc 四个第三方深度检测入口。",
         "状态监测与测速（#/status）：按 OpenAI → Claude → Gemini → Grok → Muse → GitHub → Cloudflare → Qwen → DeepSeek → Kimi 顺序展示官方服务状态与 24 小时 / 60 分钟时间轴；右侧按「中国大陆（境内）/ 海外（境外）」分组对每个目标（含 Muse）连续采样 3 次计算平均 RTT，两侧均支持实时搜索过滤。"
       ]

@@ -10,17 +10,17 @@ import {
   runIpDiagnostics,
   runMultiSourceIpChecks,
   runV4V6SpeedComparison,
-} from "./ip-check.js?v=20261231d";
+} from "./ip-check.js?v=20261231e";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261231d";
-import { initAiNavigation } from "./nav.js?v=20261231d";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231d";
-import { activateToolTab, initToolsPage, refreshIpQualityDetectedIps } from "./tools.js?v=20261231d";
-import { initGamingNatPage } from "./gaming-nat.js?v=20261231d";
+} from "./ai-status.js?v=20261231e";
+import { initAiNavigation } from "./nav.js?v=20261231e";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231e";
+import { activateToolTab, initToolsPage, refreshIpQualityDetectedIps } from "./tools.js?v=20261231e";
+import { initGamingNatPage } from "./gaming-nat.js?v=20261231e";
 
 const DETECT_ROUTES = new Set(["ip", "tools", "ai", "gaming"]);
 
@@ -203,6 +203,7 @@ function initCliSection() {
 
   bindCliBox("cli-myip-tabs", "cli-myip-code", "copy-cli-myip-btn");
   bindCliBox("cli-mode-tabs", "cli-command-code", "copy-cli-btn");
+  bindCliBox("cli-nat-tabs", "cli-nat-code", "copy-cli-nat-btn");
 }
 
 function initCopyButtons() {
