@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261230b";
-import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261230b";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261230c";
+import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261230c";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";

@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261230b" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261230c" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -45,8 +45,25 @@
       </a>
 
       <nav class="nav-links" aria-label="主导航">
-        <a href="#/ip" data-route="ip" class="active">IP 双栈检测</a>
-        <a href="#/tools" data-route="tools">网络工具箱</a>
+        <div class="nav-dropdown" id="nav-net-dropdown">
+          <button
+            type="button"
+            class="nav-dropdown-toggle active"
+            id="nav-net-toggle"
+            aria-expanded="false"
+            aria-haspopup="true"
+            aria-controls="nav-net-menu"
+          >
+            <span id="nav-net-label">IP 双栈检测</span>
+            <svg class="nav-dropdown-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+          <div class="nav-dropdown-menu" id="nav-net-menu" role="menu">
+            <a href="#/ip" data-route="ip" role="menuitem" class="active">IP 双栈检测</a>
+            <a href="#/tools" data-route="tools" role="menuitem">网络工具箱</a>
+          </div>
+        </div>
         <a href="#/status" data-route="status">状态监控</a>
         <a href="#/nav" data-route="nav">AI 导航</a>
         <a href="#/tutorials" data-route="tutorials">实用教程</a>
@@ -813,6 +830,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261230b"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261230c"></script>
 </body>
 </html>

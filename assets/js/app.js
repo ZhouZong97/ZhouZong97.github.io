@@ -10,16 +10,16 @@ import {
   runIpDiagnostics,
   runMultiSourceIpChecks,
   runV4V6SpeedComparison,
-} from "./ip-check.js?v=20261230b";
+} from "./ip-check.js?v=20261230c";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261230b";
-import { initAiNavigation } from "./nav.js?v=20261230b";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261230b";
-import { activateToolTab, initToolsPage } from "./tools.js?v=20261230b";
+} from "./ai-status.js?v=20261230c";
+import { initAiNavigation } from "./nav.js?v=20261230c";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261230c";
+import { activateToolTab, initToolsPage } from "./tools.js?v=20261230c";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
@@ -73,6 +73,37 @@ function parseRouteFromHash() {
   };
 }
 
+function closeNavDropdown() {
+  const dropdown = document.getElementById("nav-net-dropdown");
+  const toggle = document.getElementById("nav-net-toggle");
+  if (dropdown) dropdown.classList.remove("open");
+  if (toggle) toggle.setAttribute("aria-expanded", "false");
+}
+
+function initNavDropdown() {
+  const dropdown = document.getElementById("nav-net-dropdown");
+  const toggle = document.getElementById("nav-net-toggle");
+  if (!dropdown || !toggle) return;
+
+  toggle.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isOpen = dropdown.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!dropdown.contains(e.target)) {
+      closeNavDropdown();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeNavDropdown();
+    }
+  });
+}
+
 function activateRoute(route, updateHash = false, subId = "") {
   const validRoute = Object.prototype.hasOwnProperty.call(ROUTES, route) ? route : "ip";
 
@@ -83,6 +114,17 @@ function activateRoute(route, updateHash = false, subId = "") {
   document.querySelectorAll(".nav-links a[data-route]").forEach((link) => {
     link.classList.toggle("active", link.dataset.route === validRoute);
   });
+
+  const netToggle = document.getElementById("nav-net-toggle");
+  const netLabel = document.getElementById("nav-net-label");
+  if (netToggle) {
+    netToggle.classList.toggle("active", validRoute === "ip" || validRoute === "tools");
+  }
+  if (netLabel) {
+    netLabel.textContent =
+      validRoute === "ip" ? "IP 双栈检测" : validRoute === "tools" ? "网络工具箱" : "网络检测";
+  }
+  closeNavDropdown();
 
   document.title = ROUTES[validRoute];
 
@@ -168,6 +210,7 @@ function initCopyButtons() {
 
 function bootstrap() {
   initThemeController();
+  initNavDropdown();
   const initialRoute = initRouter();
   initPrivacyControls();
   initDeviceBrowserInfo();
