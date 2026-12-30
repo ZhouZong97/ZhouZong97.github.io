@@ -1,4 +1,4 @@
-import { initThemeController } from "./theme.js?v=20261231f";
+import { initThemeController } from "./theme.js?v=20261231g";
 import {
   getAllDetectedIps,
   getIpGeoSummaryPlainText,
@@ -10,17 +10,17 @@ import {
   runIpDiagnostics,
   runMultiSourceIpChecks,
   runV4V6SpeedComparison,
-} from "./ip-check.js?v=20261231f";
+} from "./ip-check.js?v=20261231g";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261231f";
-import { initAiNavigation } from "./nav.js?v=20261231f";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231f";
-import { activateToolTab, initToolsPage, refreshIpQualityDetectedIps } from "./tools.js?v=20261231f";
-import { initGamingNatPage } from "./gaming-nat.js?v=20261231f";
+} from "./ai-status.js?v=20261231g";
+import { initAiNavigation } from "./nav.js?v=20261231g";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231g";
+import { activateToolTab, initToolsPage, refreshIpQualityDetectedIps } from "./tools.js?v=20261231g";
+import { initGamingNatPage } from "./gaming-nat.js?v=20261231g";
 
 const DETECT_ROUTES = new Set(["ip", "tools", "ai", "gaming"]);
 

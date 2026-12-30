@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231f";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231g";
 
 const TOOL_TABS = new Set(["env-deep", "ip-quality", "dig", "dns"]);
 const STREAMING_BLOCKED_CC = new Set(["CN", "RU", "KP", "IR", "SY", "CU", "BY"]);
@@ -361,6 +361,7 @@ async function startTurnstileTest() {
       theme,
       callback: async (token) => {
         const challengeMs = Math.max(1, Math.round(performance.now() - turnstileStartMs));
+        const verifyT0 = performance.now();
         statusEl.innerHTML = `<span class="muted-text">正在向 Worker 校验一次性 Token...</span>`;
         try {
           const res = await fetch(SAME_ORIGIN_API.TURNSTILE_VERIFY, {
@@ -369,8 +370,9 @@ async function startTurnstileTest() {
             body: JSON.stringify({ token }),
           });
           const data = await res.json();
+          const verifyMs = Math.max(1, Math.round(performance.now() - verifyT0));
           if (data.ok) {
-            statusEl.innerHTML = `<div class="ts-pass"><strong>✓ 服务端 Siteverify 验证通过</strong> · 耗时 <code>${challengeMs} ms</code> · 域名 <code>${escapeHtml(data.hostname)}</code> · 时间 <code>${escapeHtml(data.challengeTs)}</code></div>`;
+            statusEl.innerHTML = `<div class="ts-pass"><strong>✓ 验证通过</strong> · 人机挑战 <code>${challengeMs} ms</code> · 服务端验签 <code>${verifyMs} ms</code> · 域名 <code>${escapeHtml(data.hostname)}</code> · 时间 <code>${escapeHtml(data.challengeTs)}</code></div>`;
           } else {
             statusEl.innerHTML = `<div class="ts-fail"><strong>✗ 验证未通过</strong> · 错误码：<code>${escapeHtml((data.errorCodes || []).join(", ") || data.error || "rejected")}</code></div>`;
           }

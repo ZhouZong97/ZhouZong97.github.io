@@ -1,4 +1,4 @@
-import { escapeHtml } from "./config.js?v=20261231f";
+import { escapeHtml } from "./config.js?v=20261231g";
 
 // 4 distinct-IP public STUN servers verified reachable via UDP
 const STUN_SERVERS = [

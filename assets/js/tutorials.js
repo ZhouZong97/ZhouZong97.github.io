@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261231f";
+import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261231g";
 
 let tutorialsData = [];
 let activeTutorialId = "";
@@ -358,7 +358,7 @@ export async function initTutorials(onCopy, initialId = "") {
   if (!sidebar || !content) return;
 
   try {
-    tutorialsData = await fetchJsonWithTimeout("./data/tutorials.json?v=20261231f", 5000);
+    tutorialsData = await fetchJsonWithTimeout("./data/tutorials.json?v=20261231g", 5000);
     if (!tutorialsData.length) {
       content.innerHTML = `<div class="empty-state">暂无教程内容</div>`;
       return;

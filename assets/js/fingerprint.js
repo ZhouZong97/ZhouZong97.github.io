@@ -1,4 +1,4 @@
-import { escapeHtml } from "./config.js?v=20261231f";
+import { escapeHtml } from "./config.js?v=20261231g";
 
 const FONT_CANDIDATES = [
   "PingFang SC",
