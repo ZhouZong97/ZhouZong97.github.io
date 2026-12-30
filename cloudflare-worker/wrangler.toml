@@ -1,7 +1,24 @@
-name = "ai-radar-worker"
+name = "api"
 main = "worker.js"
-compatibility_date = "2026-12-01"
+compatibility_date = "2026-12-30"
 
-# 推荐采用同域路由（前端无需写死 Worker 地址，零暴露）：
-# 在 Cloudflare Dashboard -> Worker 设置 -> 域和路由 中添加 Route:
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+# 线上路由（在 Cloudflare Dashboard -> Workers -> api -> 域和路由 中配置）：
 #   www.cqcet.vip/api/*
+#   test.cqcet.vip/*
+#
+# 可选绑定免费 Workers KV（用于 /api/ip-quality 的每日公开黑名单与 /24 C 段热力图）：
+#   Variable name: IP_LIST_KV
+# [[kv_namespaces]]
+# binding = "IP_LIST_KV"
+# id = "<your-kv-namespace-id>"
+#
+# 可选 Turnstile 环境变量 / Secrets（用于 Cloudflare 人机验证实测）：
+#   TURNSTILE_SITEKEY   (普通变量)
+#   TURNSTILE_SECRET    (加密 Secret)
+#   TURNSTILE_HOSTNAMES (默认 www.cqcet.vip,cqcet.vip)

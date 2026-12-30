@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# AI Radar & Dual-Stack IP Unlock Checker (portable bash + curl, no root required)
+# AI Radar & Dual-Stack IP / AI / Streaming Unlock Checker (portable bash + curl, no root required)
 
 set -uo pipefail
 
 MODE="all"
+SUITE="all"
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 C_RESET="\033[0m"
@@ -15,18 +16,20 @@ C_CYAN="\033[36m"
 
 usage() {
   cat <<'EOF'
-AI Radar - 双栈 IP 与 AI 地区解锁检测脚本
+AI Radar - 双栈 IP、AI 与流媒体地区解锁检测脚本
 用法:
-  bash check.sh [-M 4|6] [-h]
+  bash check.sh [-M 4|6] [-A|-S] [-h]
 
 参数:
-  -M 4    仅检测 IPv4 出口与 AI 解锁
-  -M 6    仅检测 IPv6 出口与 AI 解锁
+  -M 4    仅检测 IPv4 出口与解锁
+  -M 6    仅检测 IPv6 出口与解锁
+  -A      仅检测 AI 平台
+  -S      仅检测流媒体与海外常用平台
   -h      显示本帮助信息
 EOF
 }
 
-while getopts "M:h" opt; do
+while getopts "M:ASh" opt; do
   case "$opt" in
     M)
       case "$OPTARG" in
@@ -38,6 +41,8 @@ while getopts "M:h" opt; do
           ;;
       esac
       ;;
+    A) SUITE="ai" ;;
+    S) SUITE="streaming" ;;
     h)
       usage
       exit 0
@@ -84,6 +89,14 @@ set_stack_cc() {
     IP4_CC="$2"
   else
     IP6_CC="$2"
+  fi
+}
+
+get_stack_cc() {
+  if [ "$1" = "6" ]; then
+    printf '%s' "$IP6_CC"
+  else
+    printf '%s' "$IP4_CC"
   fi
 }
 
@@ -147,12 +160,7 @@ check_ai_service() {
     return
   fi
 
-  if [ "$family" = "6" ]; then
-    stack_cc="$IP6_CC"
-  else
-    stack_cc="$IP4_CC"
-  fi
-
+  stack_cc=$(get_stack_cc "$family")
   if [ "$geo_sensitive" = "1" ] && is_restricted_cc "$stack_cc"; then
     printf "  %-14s: %b不支持当前地区（出口 %s，HTTP %s）%b\n" "$name" "$C_RED" "$stack_cc" "$code" "$C_RESET"
     return
@@ -171,6 +179,106 @@ check_ai_service() {
   esac
 }
 
+check_netflix() {
+  local family="$1"
+  local resp code remote_ip orig_resp orig_code
+  resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -w "\nHTTP_CODE:%{http_code}\nREMOTE_IP:%{remote_ip}" "https://www.netflix.com/title/81280792" 2>/dev/null || true)
+  code=$(printf '%s\n' "$resp" | sed -n 's/^HTTP_CODE://p' | tail -n 1)
+  remote_ip=$(printf '%s\n' "$resp" | sed -n 's/^REMOTE_IP://p' | tail -n 1)
+
+  if [ -z "$code" ] || [ "$code" = "000" ]; then
+    printf "  %-14s: %b不可达 / 连接超时%b\n" "Netflix" "$C_RED" "$C_RESET"
+    return
+  fi
+  if [ "$family" = "6" ] && ! is_real_ipv6_remote "$remote_ip"; then
+    printf "  %-14s: %b不可用（无 IPv6 解析 / 已回退 IPv4: %s）%b\n" "Netflix" "$C_RED" "${remote_ip:-unknown}" "$C_RESET"
+    return
+  fi
+  if [ "$code" = "200" ]; then
+    printf "  %-14s: %b完整解锁 (非自制剧可看)%b\n" "Netflix" "$C_GREEN" "$C_RESET"
+    return
+  fi
+  if [ "$code" = "404" ]; then
+    orig_resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -o /dev/null -w "%{http_code}" "https://www.netflix.com/title/80018499" 2>/dev/null || true)
+    orig_code="${orig_resp:-000}"
+    if [ "$orig_code" = "200" ]; then
+      printf "  %-14s: %b仅解锁自制剧 (Originals Only)%b\n" "Netflix" "$C_YELLOW" "$C_RESET"
+    else
+      printf "  %-14s: %b未解锁 (HTTP %s / %s)%b\n" "Netflix" "$C_RED" "$code" "$orig_code" "$C_RESET"
+    fi
+    return
+  fi
+  if [ "$code" = "403" ] || [ "$code" = "451" ]; then
+    printf "  %-14s: %b不支持当前地区 (HTTP %s)%b\n" "Netflix" "$C_RED" "$code" "$C_RESET"
+    return
+  fi
+  printf "  %-14s: %b状态待确认 (HTTP %s)%b\n" "Netflix" "$C_YELLOW" "$code" "$C_RESET"
+}
+
+check_youtube() {
+  local family="$1"
+  local resp code remote_ip body region
+  resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -w "\nHTTP_CODE:%{http_code}\nREMOTE_IP:%{remote_ip}" "https://www.youtube.com/premium" 2>/dev/null || true)
+  code=$(printf '%s\n' "$resp" | sed -n 's/^HTTP_CODE://p' | tail -n 1)
+  remote_ip=$(printf '%s\n' "$resp" | sed -n 's/^REMOTE_IP://p' | tail -n 1)
+  body=$(printf '%s\n' "$resp" | sed -e '/^HTTP_CODE:/d' -e '/^REMOTE_IP:/d')
+
+  if [ -z "$code" ] || [ "$code" = "000" ]; then
+    printf "  %-14s: %b不可达 / 连接超时%b\n" "YouTube" "$C_RED" "$C_RESET"
+    return
+  fi
+  if [ "$family" = "6" ] && ! is_real_ipv6_remote "$remote_ip"; then
+    printf "  %-14s: %b不可用（无 IPv6 解析 / 已回退 IPv4: %s）%b\n" "YouTube" "$C_RED" "${remote_ip:-unknown}" "$C_RESET"
+    return
+  fi
+  if printf '%s' "$body" | grep -qi "Premium is not available in your country"; then
+    printf "  %-14s: %bPremium 不支持当前地区%b\n" "YouTube" "$C_YELLOW" "$C_RESET"
+    return
+  fi
+  region=$(printf '%s' "$body" | sed -n 's/.*"countryCode":"\([A-Z][A-Z]\)".*/\1/p' | sed -n '1p')
+  if [ "$code" = "200" ]; then
+    if [ -n "$region" ]; then
+      printf "  %-14s: %b可访问 (识别地区: %s)%b\n" "YouTube" "$C_GREEN" "$region" "$C_RESET"
+    else
+      printf "  %-14s: %b可访问 (HTTP 200)%b\n" "YouTube" "$C_GREEN" "$C_RESET"
+    fi
+    return
+  fi
+  printf "  %-14s: %b异常状态 (HTTP %s)%b\n" "YouTube" "$C_YELLOW" "$code" "$C_RESET"
+}
+
+check_tiktok() {
+  local family="$1"
+  local resp code remote_ip body region
+  resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -w "\nHTTP_CODE:%{http_code}\nREMOTE_IP:%{remote_ip}" "https://www.tiktok.com/" 2>/dev/null || true)
+  code=$(printf '%s\n' "$resp" | sed -n 's/^HTTP_CODE://p' | tail -n 1)
+  remote_ip=$(printf '%s\n' "$resp" | sed -n 's/^REMOTE_IP://p' | tail -n 1)
+  body=$(printf '%s\n' "$resp" | sed -e '/^HTTP_CODE:/d' -e '/^REMOTE_IP:/d')
+
+  if [ -z "$code" ] || [ "$code" = "000" ]; then
+    printf "  %-14s: %b不可达 / 连接超时%b\n" "TikTok" "$C_RED" "$C_RESET"
+    return
+  fi
+  if [ "$family" = "6" ] && ! is_real_ipv6_remote "$remote_ip"; then
+    printf "  %-14s: %b不可用（无 IPv6 解析 / 已回退 IPv4: %s）%b\n" "TikTok" "$C_RED" "${remote_ip:-unknown}" "$C_RESET"
+    return
+  fi
+  region=$(printf '%s' "$body" | sed -n 's/.*"region":"\([A-Z][A-Z]\)".*/\1/p' | sed -n '1p')
+  if [ "$code" = "200" ] || [ "$code" = "301" ] || [ "$code" = "302" ]; then
+    if [ -n "$region" ]; then
+      printf "  %-14s: %b可访问 (识别地区: %s)%b\n" "TikTok" "$C_GREEN" "$region" "$C_RESET"
+    else
+      printf "  %-14s: %b可访问 (HTTP %s)%b\n" "TikTok" "$C_GREEN" "$code" "$C_RESET"
+    fi
+    return
+  fi
+  if [ "$code" = "403" ]; then
+    printf "  %-14s: %b受限或拦截 (HTTP 403)%b\n" "TikTok" "$C_YELLOW" "$C_RESET"
+    return
+  fi
+  printf "  %-14s: %b异常状态 (HTTP %s)%b\n" "TikTok" "$C_YELLOW" "$code" "$C_RESET"
+}
+
 run_ai_suite() {
   local family="$1"
   printf "\n%b[AI 平台连通性探测 - IPv%s]%b\n" "$C_BOLD" "$family" "$C_RESET"
@@ -185,8 +293,34 @@ run_ai_suite() {
   check_ai_service "$family" "Kimi" "https://kimi.moonshot.cn/" "" 0
 }
 
+run_streaming_suite() {
+  local family="$1"
+  printf "\n%b[流媒体与国际常用平台解锁 - IPv%s]%b\n" "$C_BOLD" "$family" "$C_RESET"
+  check_netflix "$family"
+  check_ai_service "$family" "Disney+" "https://www.disneyplus.com/" "unavailable|not available in your region|sorry, disney" 1
+  check_youtube "$family"
+  check_tiktok "$family"
+  check_ai_service "$family" "Copilot" "https://copilot.microsoft.com/" "not available in your country|unsupported region" 1
+  check_ai_service "$family" "Perplexity" "https://www.perplexity.ai/" "unsupported|not available in your country" 1
+}
+
+run_suites_for_family() {
+  local family="$1"
+  local cc
+  cc=$(get_stack_cc "$family")
+  if is_restricted_cc "$cc"; then
+    printf "\n%b[提示] IPv%s 出口地区 (%s) 属于主流海外 AI 受限地区。%b\n" "$C_YELLOW" "$family" "$cc" "$C_RESET"
+  fi
+  if [ "$SUITE" = "all" ] || [ "$SUITE" = "ai" ]; then
+    run_ai_suite "$family"
+  fi
+  if [ "$SUITE" = "all" ] || [ "$SUITE" = "streaming" ]; then
+    run_streaming_suite "$family"
+  fi
+}
+
 printf "%b================================================%b\n" "$C_CYAN" "$C_RESET"
-printf "%b AI Radar · 双栈 IP 与 AI 地区解锁检测脚本%b\n" "$C_BOLD" "$C_RESET"
+printf "%b AI Radar · 双栈 IP / AI / 流媒体解锁检测脚本%b\n" "$C_BOLD" "$C_RESET"
 printf "%b================================================%b\n" "$C_CYAN" "$C_RESET"
 
 IP4_CC=""
@@ -207,17 +341,11 @@ if [ "$HAS_V4" -eq 0 ] && [ "$HAS_V6" -eq 0 ] && [ -n "$IP4_CC" ] && [ -n "$IP6_
 fi
 
 if [ "$HAS_V4" -eq 0 ]; then
-  if is_restricted_cc "$IP4_CC"; then
-    printf "\n%b[提示] IPv4 出口地区 (%s) 属于主流海外 AI 受限地区。%b\n" "$C_YELLOW" "$IP4_CC" "$C_RESET"
-  fi
-  run_ai_suite 4
+  run_suites_for_family 4
 fi
 
 if [ "$HAS_V6" -eq 0 ]; then
-  if is_restricted_cc "$IP6_CC"; then
-    printf "\n%b[提示] IPv6 出口地区 (%s) 属于主流海外 AI 受限地区。%b\n" "$C_YELLOW" "$IP6_CC" "$C_RESET"
-  fi
-  run_ai_suite 6
+  run_suites_for_family 6
 fi
 
 printf "\n检测完成。\n"

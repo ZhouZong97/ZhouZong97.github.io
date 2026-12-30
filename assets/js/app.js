@@ -1,24 +1,30 @@
 import { initThemeController } from "./theme.js";
 import {
   getIpGeoSummaryPlainText,
+  getLatestDetectedIps,
   initDeepLinkControls,
   initDeviceBrowserInfo,
+  initFingerprintPanel,
+  initHistoryControls,
   initPrivacyControls,
   runDnsLeakCheck,
   runIpDiagnostics,
   runMultiSourceIpChecks,
-} from "./ip-check.js?v=20261225a";
+  runV4V6SpeedComparison,
+} from "./ip-check.js?v=20261230a";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261225a";
-import { initAiNavigation } from "./nav.js?v=20261225a";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261225g";
+} from "./ai-status.js?v=20261230a";
+import { initAiNavigation } from "./nav.js?v=20261230a";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261230a";
+import { activateToolTab, initToolsPage } from "./tools.js?v=20261230a";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
+  tools: "AI Radar · 网络工具箱（IP 质量 / 域名透视 / DoH / ASN）",
   status: "AI Radar · AI 状态监控与 3次均速测速",
   nav: "AI Radar · 各大 AI 网站导航",
   tutorials: "AI Radar · 实用小教程与网站说明",
@@ -84,9 +90,12 @@ function activateRoute(route, updateHash = false, subId = "") {
   if (validRoute === "tutorials" && subId) {
     selectTutorialById(subId, { syncHash: false });
   }
+  if (validRoute === "tools" && subId) {
+    activateToolTab(subId, { syncHash: false });
+  }
 
   const targetHash =
-    validRoute === "tutorials" && subId
+    (validRoute === "tutorials" || validRoute === "tools") && subId
       ? `#/${validRoute}/${encodeURIComponent(subId)}`
       : `#/${validRoute}`;
 
@@ -163,12 +172,23 @@ function bootstrap() {
   const initialRoute = initRouter();
   initPrivacyControls();
   initDeviceBrowserInfo();
+  initFingerprintPanel();
+  initHistoryControls(copyText, showToast);
   initDeepLinkControls();
+  initToolsPage(copyText, showToast, getLatestDetectedIps);
   initStatusRangeSwitcher();
   initProbeRegionSwitcher();
   initStatusSearchControls();
   initCliSection();
   initCopyButtons();
+
+  const runV4V6Btn = document.getElementById("run-v4v6-btn");
+  if (runV4V6Btn) {
+    runV4V6Btn.addEventListener("click", () => {
+      runV4V6SpeedComparison();
+      showToast("正在进行 IPv4 / IPv6 3次中位速度对比");
+    });
+  }
 
   const startIpBtn = document.getElementById("start-ip-check-btn");
   if (startIpBtn) {

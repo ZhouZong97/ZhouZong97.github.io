@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261225a" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261230a" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -46,6 +46,7 @@
 
       <nav class="nav-links" aria-label="主导航">
         <a href="#/ip" data-route="ip" class="active">IP 双栈检测</a>
+        <a href="#/tools" data-route="tools">网络工具箱</a>
         <a href="#/status" data-route="status">状态监控</a>
         <a href="#/nav" data-route="nav">AI 导航</a>
         <a href="#/tutorials" data-route="tutorials">实用教程</a>
@@ -354,6 +355,39 @@
             <span class="dev-flag"><span id="dev-dot-secure" class="dev-flag-dot dot-ok"></span><span id="dev-flag-secure">安全上下文: --</span></span>
             <span class="dev-flag"><span id="dev-dot-cookie" class="dev-flag-dot dot-ok"></span><span id="dev-flag-cookie">Cookie: --</span></span>
             <span class="dev-flag"><span id="dev-dot-dnt" class="dev-flag-dot dot-warn"></span><span id="dev-flag-dnt">请勿追踪: --</span></span>
+            <button id="toggle-fp-detail-btn" class="copy-mini-btn" type="button" style="margin-left:auto">展开详细画像与伪装自查（40+ 项）</button>
+          </div>
+          <div id="dev-fp-panel" class="dev-fp-panel hidden">
+            <div id="dev-fp-body"></div>
+          </div>
+        </article>
+
+        <!-- Cross-Item Insights & IPv4 vs IPv6 Speed Comparison -->
+        <article class="card insights-card" id="card-insights">
+          <div class="card-head">
+            <span class="card-label">综合发现（跨项交叉诊断）</span>
+            <span id="insights-badge" class="badge badge-neutral">待检测</span>
+          </div>
+          <div id="insights-list" class="insights-list">
+            <div class="muted-text" style="margin:0">完成手动 IP 检测后，系统将交叉比对双栈出口、IP 类型、时区、DNS 泄露、WebRTC 与 IPv4/IPv6 速度差，自动汇总风险结论。</div>
+          </div>
+        </article>
+
+        <article class="card v4v6-speed-card" id="card-v4v6-speed">
+          <div class="card-head">
+            <span class="card-label">IPv4 vs IPv6 双栈速度对比</span>
+            <div class="card-head-tools">
+              <span id="v4v6-speed-badge" class="badge badge-neutral">待检测</span>
+              <button id="run-v4v6-btn" class="copy-mini-btn" type="button">精准对比（3次中位）</button>
+            </div>
+          </div>
+          <div class="doc-table-wrap">
+            <table class="doc-table">
+              <thead><tr><th>双栈探测源</th><th>IPv4 耗时 / 地区</th><th>IPv6 耗时 / 地区</th><th>协议差值结论</th></tr></thead>
+              <tbody id="v4v6-speed-body">
+                <tr><td colspan="4" class="muted-text" style="text-align:center">待手动检测 IP 后自动生成对比，或点击「精准对比（3次中位）」</td></tr>
+              </tbody>
+            </table>
           </div>
         </article>
 
@@ -394,6 +428,24 @@
             </div>
           </div>
           <div id="ip-geo-terminal" class="ip-geo-terminal mono">待手动点击「开始检测所有 IP 信息」后生成全中文 IP 归属地与测速汇总...</div>
+        </article>
+
+        <!-- Local History Comparison & Masked Report Export -->
+        <article class="card history-card" id="card-history-export">
+          <div class="card-head">
+            <span class="card-label">检测历史对比与脱敏报告导出</span>
+            <div class="card-head-tools">
+              <label class="privacy-toggle" title="导出与对比时自动将 IPv4 后两段、IPv6 后四段打码">
+                <input id="export-mask-ip" type="checkbox" checked />
+                <span>导出打码 IP</span>
+              </label>
+              <button id="copy-report-md-btn" class="copy-mini-btn" type="button">复制 Markdown</button>
+              <button id="download-report-json-btn" class="copy-mini-btn" type="button">导出 JSON</button>
+              <button id="clear-history-btn" class="copy-mini-btn" type="button">清空历史</button>
+            </div>
+          </div>
+          <div id="history-list" class="history-list"></div>
+          <div id="history-diff-box"></div>
         </article>
 
         <!-- Third-Party Deep Check Quick Links -->
@@ -442,7 +494,149 @@
       </div>
     </section>
 
-    <!-- Page 2: AI Official Status (24h/60m Timeline) & 3-Sample RTT Connectivity -->
+    <!-- Page 2: Network Toolbox (IP Quality + KV /24 Heatmap + Turnstile, Dig/RDAP, DoH Bench, ASN/CIDR) -->
+    <section class="page-view" data-page="tools">
+      <div class="page-head">
+        <div>
+          <span class="section-eyebrow">02 // NETWORK &amp; SECURITY TOOLBOX</span>
+          <h1>网络工具箱</h1>
+          <p class="page-desc">零成本自托管工具集：任意 IP 质量与 <code>/24</code> C 段热力图、Cloudflare 人机验证实测、域名透视（DoH / DNSSEC / SPF / RDAP）、公共 DoH 测速与 ASN / CIDR 前缀合并。</p>
+        </div>
+      </div>
+
+      <div class="tool-tabs" role="tablist" aria-label="网络工具箱分类">
+        <button type="button" class="filter-pill active" data-tool-tab="ip-quality">IP 质量与 C 段</button>
+        <button type="button" class="filter-pill" data-tool-tab="dig">域名透视</button>
+        <button type="button" class="filter-pill" data-tool-tab="dns">DoH DNS 测速</button>
+        <button type="button" class="filter-pill" data-tool-tab="asn">ASN 与 CIDR 工具</button>
+      </div>
+
+      <!-- Tool 1: IP Quality + KV /24 Heatmap + Turnstile -->
+      <div class="tool-panel active" data-tool-panel="ip-quality">
+        <article class="card tool-card">
+          <div class="card-head">
+            <span class="card-label">任意 IP 质量与 <code>/24</code> C 段画像（6 大免费公开黑名单 + 可选风控密钥）</span>
+            <span class="badge badge-info">KV 每日同步</span>
+          </div>
+          <div class="tool-input-row">
+            <input id="iq-input" class="tool-input mono" type="text" placeholder="输入 IPv4 / IPv6 地址（如 1.1.1.1 或 223.5.5.5）..." />
+            <button id="iq-query-btn" class="btn btn-primary btn-sm" type="button">查询质量</button>
+            <button id="iq-fill-v4" class="btn btn-ghost btn-sm" type="button">填入当前 IPv4</button>
+            <button id="iq-fill-v6" class="btn btn-ghost btn-sm" type="button">填入当前 IPv6</button>
+          </div>
+          <div id="iq-result" class="tool-result">
+            <div class="empty-state">输入任意 IP 地址开始查询（不会自动获取你的本机 IP）。</div>
+          </div>
+        </article>
+
+        <article class="card tool-card" style="margin-top:16px">
+          <div class="card-head">
+            <span class="card-label">实测：Cloudflare Turnstile 人机验证难度</span>
+            <button id="ts-start-btn" class="btn btn-primary btn-sm" type="button">开始实测</button>
+          </div>
+          <p class="muted-text" style="margin-top:0">
+            在当前浏览器环境真实拉起 Cloudflare Turnstile 挑战，并由同域 Worker 调用 Siteverify 接口验签（仅反映本站免费版盾通过体验，不完全等同于 OpenAI / Claude 企业盾）。
+          </p>
+          <div id="ts-widget-mount" class="ts-widget-mount"></div>
+          <div id="ts-result" class="ts-result"></div>
+        </article>
+      </div>
+
+      <!-- Tool 2: Domain Dig & RDAP -->
+      <div class="tool-panel" data-tool-panel="dig">
+        <article class="card tool-card">
+          <div class="card-head">
+            <span class="card-label">域名透视：多源 DoH 一致性 · DNSSEC · SPF/DMARC · RDAP</span>
+            <div class="card-head-tools">
+              <button type="button" class="copy-mini-btn" data-dig-preset="cqcet.vip">示例 cqcet.vip</button>
+              <button type="button" class="copy-mini-btn" data-dig-preset="cloudflare.com">cloudflare.com</button>
+            </div>
+          </div>
+          <div class="tool-input-row">
+            <input id="dig-domain-input" class="tool-input mono" type="text" placeholder="输入域名或网址（如 example.com）..." />
+            <button id="dig-query-btn" class="btn btn-primary btn-sm" type="button">开始透视</button>
+          </div>
+          <div class="dig-type-checks">
+            <label><input type="checkbox" class="dig-type-cb" value="A" checked /> A</label>
+            <label><input type="checkbox" class="dig-type-cb" value="AAAA" checked /> AAAA</label>
+            <label><input type="checkbox" class="dig-type-cb" value="CNAME" checked /> CNAME</label>
+            <label><input type="checkbox" class="dig-type-cb" value="MX" checked /> MX</label>
+            <label><input type="checkbox" class="dig-type-cb" value="NS" checked /> NS</label>
+            <label><input type="checkbox" class="dig-type-cb" value="TXT" checked /> TXT</label>
+            <label><input type="checkbox" class="dig-type-cb" value="CAA" checked /> CAA</label>
+            <label><input type="checkbox" class="dig-type-cb" value="SOA" checked /> SOA</label>
+          </div>
+          <div id="dig-result" class="tool-result">
+            <div class="empty-state">输入任意域名，并发向 Cloudflare、Google、阿里 AliDNS、腾讯 DNSPod 比对解析结果与注册信息。</div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Tool 3: DoH Public DNS Benchmark -->
+      <div class="tool-panel" data-tool-panel="dns">
+        <article class="card tool-card">
+          <div class="card-head">
+            <span class="card-label">公共 DoH DNS 延迟排行（浏览器实测 · 预热 1 次 + 3 次中位数）</span>
+            <button id="doh-start-btn" class="btn btn-primary btn-sm" type="button">开始测速</button>
+          </div>
+          <p class="muted-text" style="margin-top:0">
+            受浏览器安全沙箱限制，仅 DoH（HTTPS 加密 DNS）可由浏览器直接实测延迟；UDP/53、DoT/853 与 DoQ/853 无法在网页端发起。开启了 CORS JSON 的解析器同时检测 DNSSEC（AD 位）。
+          </p>
+          <div class="doc-table-wrap">
+            <table class="doc-table">
+              <thead>
+                <tr><th>DNS 服务商</th><th>区域</th><th>中位延迟 (3次采样)</th><th>DNSSEC</th><th>DoH 配置地址</th><th>操作</th></tr>
+              </thead>
+              <tbody id="doh-bench-body">
+                <tr><td colspan="6" class="muted-text" style="text-align:center">点击右上角「开始测速」并发测试 9 家国内外公共 DoH 解析器</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <!-- Tool 4: ASN Lookup & CIDR Merger -->
+      <div class="tool-panel" data-tool-panel="asn">
+        <article class="card tool-card">
+          <div class="card-head">
+            <span class="card-label">单 IP / 单 ASN 查询（RIPEstat 实时聚合与缓存）</span>
+            <div class="card-head-tools">
+              <button type="button" class="copy-mini-btn" data-asn-preset="AS4134">AS4134</button>
+              <button type="button" class="copy-mini-btn" data-asn-preset="AS4837">AS4837</button>
+              <button type="button" class="copy-mini-btn" data-asn-preset="AS9808">AS9808</button>
+              <button type="button" class="copy-mini-btn" data-asn-preset="AS13335">AS13335</button>
+              <button type="button" class="copy-mini-btn" data-asn-preset="AS15169">AS15169</button>
+            </div>
+          </div>
+          <div class="tool-input-row">
+            <input id="asn-input" class="tool-input mono" type="text" placeholder="输入 IPv4 / IPv6 或 AS 号（如 AS4134、1.1.1.1）..." />
+            <button id="asn-query-btn" class="btn btn-primary btn-sm" type="button">查询 ASN</button>
+          </div>
+          <div id="asn-result" class="tool-result">
+            <div class="empty-state">输入任意 IP 或 AS 号查看归属机构、上下游邻接网络与全部 IPv4 / IPv6 宣告前缀（不做全网榜单）。</div>
+          </div>
+        </article>
+
+        <article class="card tool-card" style="margin-top:16px">
+          <div class="card-head">
+            <span class="card-label">CIDR 前缀合并与聚合工具（纯浏览器本地计算）</span>
+            <div class="card-head-tools">
+              <button id="cidr-sample-btn" class="copy-mini-btn" type="button">载入示例</button>
+              <button id="cidr-clear-btn" class="copy-mini-btn" type="button">清空</button>
+              <button id="cidr-copy-btn" class="copy-mini-btn" type="button">复制结果</button>
+              <button id="cidr-merge-btn" class="btn btn-primary btn-sm" type="button">合并聚合</button>
+            </div>
+          </div>
+          <p id="cidr-stats" class="muted-text" style="margin-top:0">等待输入 IP 或 CIDR 网段（每行一条，支持混合 IPv4 / IPv6 与 <code>#</code> 注释，写软路由/防火墙分流规则很顺手）。</p>
+          <div class="cidr-grid">
+            <textarea id="cidr-input" class="cidr-textarea mono" rows="8" placeholder="192.0.2.0/25&#10;192.0.2.128/25&#10;2001:db8:1::/49&#10;2001:db8:1:8000::/49"></textarea>
+            <textarea id="cidr-output" class="cidr-textarea mono" rows="8" readonly placeholder="合并后的最优 CIDR 将显示在这里..."></textarea>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Page 3: AI Official Status (24h/60m Timeline) & 3-Sample RTT Connectivity -->
     <section class="page-view" data-page="status">
       <div class="page-head">
         <div>
@@ -589,14 +783,16 @@
 
       <div class="card cli-card">
         <div class="cli-info">
-          <h3>在服务器或本机终端精准测试 IPv4 / IPv6 与 AI 平台解锁</h3>
+          <h3>在服务器或本机终端精准测试 IPv4 / IPv6、AI 与流媒体解锁</h3>
           <p>
-            仓库根目录已内置轻量免 Root Bash 脚本 <code>check.sh</code>，支持 Linux / macOS，自动检测 IPv4 / IPv6 出口一致性和 ChatGPT、Gemini、Claude、Grok、Muse、GitHub、Qwen、DeepSeek、Kimi 连通状态。
+            仓库根目录已内置轻量免 Root Bash 脚本 <code>check.sh</code>，支持 Linux / macOS，自动检测 IPv4 / IPv6 出口一致性、9 个主流 AI 平台（ChatGPT、Gemini、Claude、Grok、Muse、GitHub、Qwen、DeepSeek、Kimi）以及 6 个海外流媒体/工具（Netflix、Disney+、YouTube、TikTok、Copilot、Perplexity）解锁状态。
           </p>
           <div class="cli-mode-tabs" id="cli-mode-tabs">
-            <button type="button" class="filter-pill active" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh)">全量检测 (IPv4+IPv6)</button>
-            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -M 4">仅检测 IPv4 (-M 4)</button>
-            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -M 6">仅检测 IPv6 (-M 6)</button>
+            <button type="button" class="filter-pill active" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh)">全量 (AI+流媒体)</button>
+            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -A">仅 AI (-A)</button>
+            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -S">仅流媒体 (-S)</button>
+            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -M 4">仅 IPv4 (-M 4)</button>
+            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -M 6">仅 IPv6 (-M 6)</button>
             <button type="button" class="filter-pill" data-cmd="bash ./check.sh">本地运行 (./check.sh)</button>
           </div>
         </div>
@@ -635,6 +831,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261225g"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261230a"></script>
 </body>
 </html>

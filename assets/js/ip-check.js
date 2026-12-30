@@ -1,4 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261225a";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261230a";
+import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261230a";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -267,9 +268,13 @@ const MULTI_IP_SOURCES = [
   { key: "identme", region: "us", name: "ident.me（美国/海外）", shortTag: "美国 · ident.me", isDomestic: false },
 ];
 
+const HISTORY_KEY = "ai_radar_history_v1";
+const HISTORY_MAX = 10;
+
 let ipRunId = 0;
 let multiSourceRunId = 0;
 let dnsLeakRunId = 0;
+let v4v6RunId = 0;
 let hasRunIpDiagnostics = false;
 let activeDeepStack = "v4";
 let latestExitState = { v4: null, v6: null };
@@ -277,7 +282,14 @@ let latestCnState = { v4: null, v6: null };
 let latestWebRtcPublic = [];
 let latestDnsResolvers = [];
 let latestSummaryEntries = [];
+let latestEdgeInfo = null;
+let latestAssessment = null;
+let latestEnvSummary = { tzMatch: false, ipTz: "", webrtcLeak: false };
+let latestDnsLeakStatus = "pending";
+let latestV4V6Rows = [];
+let fpPanelExpanded = false;
 const multiSourceState = new Map();
+const selectedHistoryIds = [];
 
 function setText(id, text) {
   const el = document.getElementById(id);
@@ -1090,6 +1102,7 @@ async function runSameOriginEdgeCheck(currentRunId) {
       throw new Error("Invalid edge response");
     }
 
+    latestEdgeInfo = data;
     setBadge("cf-status-badge", data.colo ? `CF · ${data.colo}` : "已连接", "ok");
 
     const riskRows = [];
@@ -1128,8 +1141,13 @@ async function runSameOriginEdgeCheck(currentRunId) {
         ${riskRows.join("")}
       </dl>
     `;
+    if (fpPanelExpanded) {
+      renderDetailedFingerprint(document.getElementById("dev-fp-body"), latestEdgeInfo);
+    }
+    renderCrossInsights();
   } catch {
     if (currentRunId !== ipRunId) return;
+    latestEdgeInfo = null;
     setBadge("cf-status-badge", "不可用", "neutral");
     bodyEl.innerHTML = `
       <dl class="kv-list" style="width:100%">
@@ -1639,6 +1657,7 @@ function renderMultiSourceList() {
   });
 
   renderIpGeoTerminalSummary();
+  syncV4V6FromMultiSource();
 }
 
 export async function refreshSingleIpSource(key, geoCache = new Map()) {
@@ -1771,12 +1790,15 @@ export async function runDnsLeakCheck(geoCache = new Map()) {
   const isOverseasExit = Boolean(exitCc && !RESTRICTED_COUNTRIES.has(exitCc));
 
   if (isOverseasExit && hasCnResolver) {
+    latestDnsLeakStatus = "leak";
     setBadge("dns-leak-badge", "疑似 DNS 泄露", "warn");
     summaryEl.textContent = `当前主力出口在 ${translateCountryCodeToZh(exitCc)} (${exitCc})，但检测到中国大陆 DNS 解析节点，代理可能未完全接管 DNS 查询。`;
   } else if (isOverseasExit) {
+    latestDnsLeakStatus = "clean";
     setBadge("dns-leak-badge", "未发现泄露", "ok");
     summaryEl.textContent = `共探测到 ${resolvers.length} 个 DNS 解析出口，均位于海外或公共 DNS 服务。`;
   } else {
+    latestDnsLeakStatus = "direct";
     setBadge("dns-leak-badge", "直连环境", "info");
     summaryEl.textContent = `共探测到 ${resolvers.length} 个 DNS 解析出口（当前为境内直连或未知出口对照）。`;
   }
@@ -1801,6 +1823,8 @@ export async function runDnsLeakCheck(geoCache = new Map()) {
     .join("");
 
   renderIpGeoTerminalSummary();
+  renderCrossInsights();
+  saveOrUpdateLatestHistory();
 }
 
 export async function runIpDiagnostics() {
@@ -1980,7 +2004,523 @@ export async function runIpDiagnostics() {
     ipTz,
     webrtcLeak,
   });
+  latestAssessment = assessment;
+  latestEnvSummary = { tzMatch, ipTz, webrtcLeak };
   renderScoreGauge(assessment.score, assessment.summary, assessment.chips, assessment.unlockBadges);
 
   await runSameOriginEdgeCheck(currentRunId);
+  if (currentRunId !== ipRunId) return;
+  await renderCrossInsights();
+  saveOrUpdateLatestHistory(true);
+}
+
+/* ---------------- Cross Insights, v4 vs v6 Speed, History & Export ---------------- */
+
+export function getLatestDetectedIps() {
+  return {
+    v4: latestExitState.v4?.ip || "",
+    v6: latestExitState.v6?.ip || "",
+  };
+}
+
+function maskIpForExport(ip) {
+  const s = String(ip || "").trim();
+  if (!s) return "";
+  if (s.includes(":")) {
+    const parts = s.split(":");
+    return `${parts.slice(0, 3).join(":")}:*:*:*:*`;
+  }
+  const parts = s.split(".");
+  if (parts.length === 4) {
+    return `${parts[0]}.${parts[1]}.*.*`;
+  }
+  return s;
+}
+
+function medianMs(nums) {
+  if (!nums.length) return null;
+  const s = [...nums].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
+}
+
+function renderV4V6SpeedTable(rows, modeLabel = "自动采自多源") {
+  const tbody = document.getElementById("v4v6-speed-body");
+  const badge = document.getElementById("v4v6-speed-badge");
+  if (!tbody) return;
+
+  latestV4V6Rows = rows;
+  if (badge) {
+    badge.textContent = modeLabel;
+    badge.className = `badge badge-${rows.length ? "info" : "neutral"}`;
+  }
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="4" class="muted-text" style="text-align:center">待手动检测 IP 后自动生成对比，或点击「精准对比（3次中位）」</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows
+    .map((r) => {
+      const v4Cell =
+        typeof r.v4Ms === "number"
+          ? `<strong class="mono">${r.v4Ms} ms</strong> <span class="muted-text">${escapeHtml(r.v4Cc || "")}</span>`
+          : `<span class="muted-text">${escapeHtml(r.v4Err || "超时")}</span>`;
+      const v6Cell =
+        typeof r.v6Ms === "number"
+          ? `<strong class="mono">${r.v6Ms} ms</strong> <span class="muted-text">${escapeHtml(r.v6Cc || "")}</span>`
+          : `<span class="muted-text">${escapeHtml(r.v6Err || "无 IPv6 / 超时")}</span>`;
+
+      let diffCell = `<span class="muted-text">--</span>`;
+      if (typeof r.v4Ms === "number" && typeof r.v6Ms === "number") {
+        const diff = r.v6Ms - r.v4Ms;
+        if (Math.abs(diff) <= 10) {
+          diffCell = `<span class="badge badge-info">基本持平 (${diff >= 0 ? "+" : ""}${diff} ms)</span>`;
+        } else if (diff < 0) {
+          diffCell = `<span class="badge badge-ok">IPv6 快 ${Math.abs(diff)} ms</span>`;
+        } else {
+          diffCell = `<span class="badge badge-warn">IPv4 快 ${diff} ms</span>`;
+        }
+      } else if (typeof r.v4Ms === "number") {
+        diffCell = `<span class="badge badge-neutral">仅 IPv4 可用</span>`;
+      } else if (typeof r.v6Ms === "number") {
+        diffCell = `<span class="badge badge-neutral">仅 IPv6 可用</span>`;
+      }
+
+      return `
+        <tr>
+          <td><strong>${escapeHtml(r.name)}</strong></td>
+          <td>${v4Cell}</td>
+          <td>${v6Cell}</td>
+          <td>${diffCell}</td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+function syncV4V6FromMultiSource() {
+  if (!hasRunIpDiagnostics) return;
+  const rows = MULTI_IP_SOURCES.map((src) => {
+    const entry = multiSourceState.get(src.key);
+    return {
+      key: src.key,
+      name: src.name,
+      v4Ms: entry?.v4?.status === "ok" ? entry.v4.rttMs : null,
+      v4Cc: entry?.v4?.status === "ok" ? translateCountryCodeToZh(entry.v4.cc) : "",
+      v4Err: entry?.v4?.status === "error" ? entry.v4.error : "探测中...",
+      v6Ms: entry?.v6?.status === "ok" ? entry.v6.rttMs : null,
+      v6Cc: entry?.v6?.status === "ok" ? translateCountryCodeToZh(entry.v6.cc) : "",
+      v6Err: entry?.v6?.status === "error" ? entry.v6.error : "探测中...",
+    };
+  });
+  renderV4V6SpeedTable(rows, "多源实测");
+  renderCrossInsights();
+}
+
+export async function runV4V6SpeedComparison() {
+  const runId = ++v4v6RunId;
+  const btn = document.getElementById("run-v4v6-btn");
+  if (btn) btn.disabled = true;
+  setBadge("v4v6-speed-badge", "3次中位测速中", "neutral");
+
+  const probeStack = async (key, family) => {
+    const geoCache = new Map();
+    const runOne = () => fetchSingleStackSource(key, family, geoCache);
+    let last = null;
+    try {
+      last = await runOne();
+    } catch (err) {
+      return { ms: null, cc: "", err: err?.message || "超时" };
+    }
+    const samples = [];
+    for (let i = 0; i < 3; i++) {
+      try {
+        const res = await runOne();
+        if (typeof res.rttMs === "number") samples.push(res.rttMs);
+        last = res;
+      } catch {
+        // ignore single sample failure
+      }
+    }
+    return {
+      ms: samples.length ? medianMs(samples) : last?.rttMs || null,
+      cc: last?.cc ? translateCountryCodeToZh(last.cc) : "",
+      err: "",
+    };
+  };
+
+  const rows = await Promise.all(
+    MULTI_IP_SOURCES.map(async (src) => {
+      const [r4, r6] = await Promise.all([probeStack(src.key, 4), probeStack(src.key, 6)]);
+      return {
+        key: src.key,
+        name: src.name,
+        v4Ms: r4.ms,
+        v4Cc: r4.cc,
+        v4Err: r4.err,
+        v6Ms: r6.ms,
+        v6Cc: r6.cc,
+        v6Err: r6.err,
+      };
+    })
+  );
+
+  if (runId !== v4v6RunId) return;
+  if (btn) btn.disabled = false;
+  renderV4V6SpeedTable(rows, "3次中位已测");
+  renderCrossInsights();
+}
+
+async function renderCrossInsights() {
+  const listEl = document.getElementById("insights-list");
+  const badgeEl = document.getElementById("insights-badge");
+  if (!listEl || !badgeEl) return;
+
+  if (!hasRunIpDiagnostics) {
+    badgeEl.textContent = "待检测";
+    badgeEl.className = "badge badge-neutral";
+    listEl.innerHTML = `<div class="muted-text" style="margin:0">完成手动 IP 检测后，系统将交叉比对双栈出口、IP 类型、时区、DNS 泄露、WebRTC 与 IPv4/IPv6 速度差，自动汇总风险结论。</div>`;
+    return;
+  }
+
+  const findings = [];
+  const v4 = latestExitState.v4;
+  const v6 = latestExitState.v6;
+
+  if (v4 && v6 && v4.cc && v6.cc && !RESTRICTED_COUNTRIES.has(v4.cc) && RESTRICTED_COUNTRIES.has(v6.cc)) {
+    findings.push({
+      level: "bad",
+      title: `IPv4 走海外 (${v4.cc})，但 IPv6 直连受限地区 (${v6.cc})`,
+      desc: "访问同时支持 AAAA 的 AI 站点（Claude、ChatGPT 等）时可能优先走 IPv6 导致地区拦截。建议在代理工具中接管或关闭 IPv6。",
+    });
+  } else if (v4 && v6 && v4.cc && v6.cc && v4.cc !== v6.cc) {
+    findings.push({
+      level: "warn",
+      title: `双栈出口地区不一致：IPv4 (${v4.cc}) vs IPv6 (${v6.cc})`,
+      desc: "同一账号在不同请求上可能表现出不同国家来源，建议统一双栈出口地区。",
+    });
+  }
+
+  if (latestDnsLeakStatus === "leak") {
+    findings.push({
+      level: "warn",
+      title: "主力出口在海外，但检测到中国大陆 DNS 解析节点",
+      desc: "代理可能未完全接管 DNS 查询，建议在代理客户端或软路由启用 DoH / Fake-IP / 远程 DNS。",
+    });
+  }
+
+  if (v4?.type === "hosting" && latestEnvSummary.ipTz && !latestEnvSummary.tzMatch) {
+    findings.push({
+      level: "warn",
+      title: `机房 IDC IP 与浏览器时区不一致 (${latestEnvSummary.ipTz})`,
+      desc: "机房属性叠加时区差异会显著提高 AI 平台风控与人机验证频率，可为常用账号配置独立浏览器环境。",
+    });
+  } else if (latestEnvSummary.ipTz && !latestEnvSummary.tzMatch) {
+    findings.push({
+      level: "info",
+      title: "浏览器时区与出口时区不一致",
+      desc: `浏览器上报 ${Intl.DateTimeFormat().resolvedOptions().timeZone || "未知"}，而出口位于 ${latestEnvSummary.ipTz}。`,
+    });
+  }
+
+  if (latestEnvSummary.webrtcLeak) {
+    findings.push({
+      level: "warn",
+      title: "WebRTC 探测到额外公网地址",
+      desc: "浏览器可能向站点暴露了真实公网 IP，可在浏览器隐私设置或扩展中限制 WebRTC 候选地址。",
+    });
+  }
+
+  const slowerV6 = latestV4V6Rows.filter(
+    (r) => typeof r.v4Ms === "number" && typeof r.v6Ms === "number" && r.v6Ms - r.v4Ms >= 50
+  );
+  if (slowerV6.length) {
+    const detail = slowerV6.map((r) => `${r.name} (+${r.v6Ms - r.v4Ms}ms)`).join("、");
+    findings.push({
+      level: "info",
+      title: "检测到部分节点 IPv6 明显慢于 IPv4",
+      desc: `${detail}。若日常打开双栈网站体感卡顿，可检查路由器 IPv6 路由或优先使用 IPv4。`,
+    });
+  }
+
+  try {
+    const fp = await collectLocalFingerprint();
+    if (fp.automationSignals.length) {
+      findings.push({
+        level: "warn",
+        title: "浏览器存在自动化/无头环境特征",
+        desc: fp.automationSignals.join("；"),
+      });
+    }
+  } catch {
+    // ignore
+  }
+
+  if (!findings.length) {
+    badgeEl.textContent = "未发现明显异常";
+    badgeEl.className = "badge badge-ok";
+    listEl.innerHTML = `<div class="insight-item insight-ok"><strong>✓ 当前环境交叉校验通过</strong><p>双栈出口、DNS、时区与 WebRTC 未见明显冲突项。如需进一步核查过盾难度，可前往「网络工具箱 → IP 质量与 C 段」实测 Cloudflare Turnstile。</p></div>`;
+    return;
+  }
+
+  const hasBad = findings.some((f) => f.level === "bad");
+  badgeEl.textContent = `发现 ${findings.length} 项提示`;
+  badgeEl.className = `badge badge-${hasBad ? "bad" : "warn"}`;
+  listEl.innerHTML = findings
+    .map(
+      (f) => `
+      <div class="insight-item insight-${f.level}">
+        <strong>${escapeHtml(f.title)}</strong>
+        <p>${escapeHtml(f.desc)}</p>
+      </div>
+    `
+    )
+    .join("");
+}
+
+function readHistoryList() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeHistoryList(list) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function buildCurrentSnapshot() {
+  return {
+    id: `${Date.now()}`,
+    ts: new Date().toLocaleString("zh-CN", { hour12: false }),
+    score: latestAssessment?.score ?? null,
+    v4Ip: latestExitState.v4?.ip || "",
+    v4Loc: latestExitState.v4?.locationLabel || "",
+    v4Cc: latestExitState.v4?.cc || "",
+    v4Type: formatTypeLabel(latestExitState.v4?.type),
+    v6Ip: latestExitState.v6?.ip || "",
+    v6Loc: latestExitState.v6?.locationLabel || "",
+    v6Cc: latestExitState.v6?.cc || "",
+    cnV4Ip: latestCnState.v4?.ip || "",
+    cnV6Ip: latestCnState.v6?.ip || "",
+    dnsStatus: latestDnsLeakStatus,
+    colo: latestEdgeInfo?.colo || "",
+    tzMatch: latestEnvSummary.tzMatch,
+    webrtcLeak: latestEnvSummary.webrtcLeak,
+  };
+}
+
+function saveOrUpdateLatestHistory(forceNew = false) {
+  if (!hasRunIpDiagnostics || (!latestExitState.v4 && !latestExitState.v6)) return;
+  const list = readHistoryList();
+  const snap = buildCurrentSnapshot();
+  if (forceNew || !list.length) {
+    list.unshift(snap);
+  } else {
+    snap.id = list[0].id;
+    snap.ts = list[0].ts;
+    list[0] = snap;
+  }
+  writeHistoryList(list);
+  renderHistorySection();
+}
+
+function renderHistoryDiff() {
+  const diffEl = document.getElementById("history-diff-box");
+  if (!diffEl) return;
+  const list = readHistoryList();
+  if (selectedHistoryIds.length !== 2) {
+    diffEl.innerHTML = "";
+    return;
+  }
+  const a = list.find((x) => x.id === selectedHistoryIds[0]);
+  const b = list.find((x) => x.id === selectedHistoryIds[1]);
+  if (!a || !b) {
+    diffEl.innerHTML = "";
+    return;
+  }
+
+  const mask = document.getElementById("export-mask-ip")?.checked !== false;
+  const fmtIp = (ip) => (mask ? maskIpForExport(ip) : ip) || "--";
+  const dnsText = (s) => (s === "leak" ? "疑似泄露" : s === "clean" ? "未泄露" : s === "direct" ? "直连" : "--");
+  const rows = [
+    ["检测时间", a.ts, b.ts],
+    ["可用度评分", `${a.score ?? "--"} 分`, `${b.score ?? "--"} 分`],
+    ["IPv4 / 地区", `${fmtIp(a.v4Ip)} (${a.v4Cc || "--"})`, `${fmtIp(b.v4Ip)} (${b.v4Cc || "--"})`],
+    ["IPv6 / 地区", `${fmtIp(a.v6Ip)} (${a.v6Cc || "--"})`, `${fmtIp(b.v6Ip)} (${b.v6Cc || "--"})`],
+    ["DNS 泄露", dnsText(a.dnsStatus), dnsText(b.dnsStatus)],
+    ["CF 边缘节点", a.colo || "--", b.colo || "--"],
+    ["时区 / WebRTC", `${a.tzMatch ? "一致" : "不一致"} / ${a.webrtcLeak ? "额外IP" : "正常"}`, `${b.tzMatch ? "一致" : "不一致"} / ${b.webrtcLeak ? "额外IP" : "正常"}`],
+  ];
+
+  diffEl.innerHTML = `
+    <div class="doc-table-wrap" style="margin-top:12px">
+      <table class="doc-table">
+        <thead><tr><th>对比项</th><th>记录 A</th><th>记录 B</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(([k, va, vb]) => {
+              const changed = va !== vb && k !== "检测时间" ? ` class="diff-changed"` : "";
+              return `<tr${changed}><td>${escapeHtml(k)}</td><td class="mono">${escapeHtml(va)}</td><td class="mono">${escapeHtml(vb)}</td></tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderHistorySection() {
+  const listEl = document.getElementById("history-list");
+  if (!listEl) return;
+  const list = readHistoryList();
+  const mask = document.getElementById("export-mask-ip")?.checked !== false;
+  const fmtIp = (ip) => (mask ? maskIpForExport(ip) : ip) || "--";
+
+  if (!list.length) {
+    listEl.innerHTML = `<div class="muted-text" style="margin:0">暂无本地检测记录（最多保存在浏览器 localStorage 中最近 ${HISTORY_MAX} 次，勾选任意 2 条可对比切换节点前后的变化）。</div>`;
+    renderHistoryDiff();
+    return;
+  }
+
+  listEl.innerHTML = list
+    .map((item) => {
+      const checked = selectedHistoryIds.includes(item.id) ? " checked" : "";
+      return `
+        <label class="history-row">
+          <input type="checkbox" class="history-cb" data-hid="${escapeHtml(item.id)}"${checked} />
+          <span class="mono history-ts">${escapeHtml(item.ts)}</span>
+          <span class="badge badge-${(item.score ?? 0) >= 80 ? "ok" : (item.score ?? 0) >= 60 ? "warn" : "neutral"}">${item.score ?? "--"} 分</span>
+          <span class="mono history-ip">v4: ${escapeHtml(fmtIp(item.v4Ip))} (${escapeHtml(item.v4Cc || "--")})</span>
+          <span class="mono history-ip">v6: ${escapeHtml(fmtIp(item.v6Ip))} (${escapeHtml(item.v6Cc || "--")})</span>
+        </label>
+      `;
+    })
+    .join("");
+
+  listEl.querySelectorAll(".history-cb").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const id = cb.dataset.hid;
+      if (cb.checked) {
+        if (selectedHistoryIds.length >= 2) {
+          selectedHistoryIds.shift();
+        }
+        selectedHistoryIds.push(id);
+      } else {
+        const idx = selectedHistoryIds.indexOf(id);
+        if (idx >= 0) selectedHistoryIds.splice(idx, 1);
+      }
+      renderHistorySection();
+    });
+  });
+
+  renderHistoryDiff();
+}
+
+export function buildExportReport({ format = "markdown", masked = true } = {}) {
+  const snap = buildCurrentSnapshot();
+  const fmtIp = (ip) => (masked ? maskIpForExport(ip) : ip) || "--";
+  const dnsText =
+    snap.dnsStatus === "leak"
+      ? "疑似泄露"
+      : snap.dnsStatus === "clean"
+        ? "未发现泄露"
+        : snap.dnsStatus === "direct"
+          ? "直连环境"
+          : "待检测";
+
+  if (format === "json") {
+    return JSON.stringify(
+      {
+        exportedAt: new Date().toISOString(),
+        masked,
+        score: snap.score,
+        ipv4: { ip: fmtIp(snap.v4Ip), country: snap.v4Cc, location: snap.v4Loc, type: snap.v4Type },
+        ipv6: { ip: fmtIp(snap.v6Ip), country: snap.v6Cc, location: snap.v6Loc },
+        chinaDirect: { ipv4: fmtIp(snap.cnV4Ip), ipv6: fmtIp(snap.cnV6Ip) },
+        dnsLeak: dnsText,
+        edge: { colo: snap.colo, httpProtocol: latestEdgeInfo?.httpProtocol || "", tlsVersion: latestEdgeInfo?.tlsVersion || "" },
+        browser: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "", tzMatch: snap.tzMatch, webrtcLeak: snap.webrtcLeak },
+        v4v6Speed: latestV4V6Rows,
+      },
+      null,
+      2
+    );
+  }
+
+  return [
+    `# AI Radar 网络体检报告${masked ? "（已脱敏）" : ""}`,
+    `- 生成时间：${snap.ts}`,
+    `- AI 环境评分：${snap.score ?? "--"} / 100`,
+    `- IPv4 主力出口：${fmtIp(snap.v4Ip)}（${snap.v4Loc || "--"} · ${snap.v4Type || "--"}）`,
+    `- IPv6 双栈出口：${fmtIp(snap.v6Ip)}（${snap.v6Loc || "--"}）`,
+    `- 境内直连对照：v4 ${fmtIp(snap.cnV4Ip)} / v6 ${fmtIp(snap.cnV6Ip)}`,
+    `- DNS 泄露检测：${dnsText}`,
+    `- 时区一致性：${snap.tzMatch ? "一致" : "不一致"} · WebRTC：${snap.webrtcLeak ? "存在额外公网地址" : "正常"}`,
+    `- Cloudflare 边缘：${snap.colo || "--"} (${latestEdgeInfo?.tlsVersion || "--"} / ${latestEdgeInfo?.httpProtocol || "--"})`,
+  ].join("\n");
+}
+
+export function initFingerprintPanel() {
+  const toggleBtn = document.getElementById("toggle-fp-detail-btn");
+  const panel = document.getElementById("dev-fp-panel");
+  const body = document.getElementById("dev-fp-body");
+  if (!toggleBtn || !panel || !body) return;
+
+  toggleBtn.addEventListener("click", async () => {
+    fpPanelExpanded = !fpPanelExpanded;
+    panel.classList.toggle("hidden", !fpPanelExpanded);
+    toggleBtn.textContent = fpPanelExpanded ? "收起详细画像" : "展开详细画像与伪装自查（40+ 项）";
+    if (fpPanelExpanded) {
+      await renderDetailedFingerprint(body, latestEdgeInfo);
+    }
+  });
+}
+
+export function initHistoryControls(copyFn, toastFn) {
+  document.getElementById("export-mask-ip")?.addEventListener("change", () => {
+    renderHistorySection();
+  });
+
+  document.getElementById("copy-report-md-btn")?.addEventListener("click", () => {
+    if (!hasRunIpDiagnostics) {
+      toastFn("请先点击「开始检测所有 IP 信息」生成报告");
+      return;
+    }
+    const masked = document.getElementById("export-mask-ip")?.checked !== false;
+    copyFn(buildExportReport({ format: "markdown", masked }));
+  });
+
+  document.getElementById("download-report-json-btn")?.addEventListener("click", () => {
+    if (!hasRunIpDiagnostics) {
+      toastFn("请先点击「开始检测所有 IP 信息」生成报告");
+      return;
+    }
+    const masked = document.getElementById("export-mask-ip")?.checked !== false;
+    const blob = new Blob([buildExportReport({ format: "json", masked })], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `ai-radar-report-${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+    toastFn("已导出 JSON 报告");
+  });
+
+  document.getElementById("clear-history-btn")?.addEventListener("click", () => {
+    selectedHistoryIds.length = 0;
+    writeHistoryList([]);
+    renderHistorySection();
+    toastFn("已清空本地历史记录");
+  });
+
+  renderHistorySection();
 }

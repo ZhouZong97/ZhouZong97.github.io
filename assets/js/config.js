@@ -7,11 +7,17 @@ export const DEFAULT_CONFIG = {
   RTT_INTERVAL_MS: 120,
 };
 
-// Pure same-origin endpoints (only active when routed via Cloudflare Worker on the same domain)
+// Pure same-origin endpoints (active when routed via Cloudflare Worker on the same domain)
 export const SAME_ORIGIN_API = {
   IP: "/api/ip",
   IP_GEO: "/api/ip-geo",
   STATUS: "/api/status",
+  IP_QUALITY: "/api/ip-quality",
+  TURNSTILE_CONFIG: "/api/turnstile-config",
+  TURNSTILE_VERIFY: "/api/turnstile-verify",
+  DIG: "/api/dig",
+  RDAP: "/api/rdap",
+  ASN: "/api/asn",
 };
 
 export function escapeHtml(str) {
