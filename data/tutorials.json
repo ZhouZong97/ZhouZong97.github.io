@@ -37,9 +37,9 @@
     "id": "cli-check-script",
     "category": "网站使用与说明",
     "tag": "终端工具",
-    "readTime": "3 分钟",
-    "title": "终端一行查 IP（test.cqcet.vip）与地区解锁脚本 check.sh 使用指南",
-    "summary": "同时覆盖免脚本的 curl test.cqcet.vip 中文 IP/归属地查询，以及补充浏览器跨域限制的 check.sh AI 地区解锁检测。",
+    "readTime": "4 分钟",
+    "title": "终端工具指南：test.cqcet.vip 查 IP、check.sh 解锁检测与 nat.sh 精准 NAT1–4",
+    "summary": "涵盖免脚本的 curl test.cqcet.vip 中文 IP 查询、并发提速的 check.sh（14 AI/开发 + 6 流媒体，含识别地区与耗时）以及原生 UDP STUN 的 nat.sh 精准 NAT1–NAT4 检测。",
     "contentFile": "./content/%E7%BD%91%E7%AB%99%E4%BD%BF%E7%94%A8%E4%B8%8E%E8%AF%B4%E6%98%8E/2026/12/cli-check-script/article.json",
     "sections": [
       {

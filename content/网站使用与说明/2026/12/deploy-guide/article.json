@@ -20,16 +20,18 @@
         "在域名 DNS 中添加指向 <用户名>.github.io 的 CNAME 记录并开启橙云代理（Proxied），同时在 GitHub Pages 设置中绑定域名并开启 Enforce HTTPS。",
         "在 SSL/TLS -> Edge Certificates 将最低 TLS 版本设为 TLS 1.2，并在域名注册商处添加 Cloudflare 提供的 DS 记录启用 DNSSEC。",
         "在 Rules -> Configuration Rules 中针对 GitHub Pages 域名（如 www.cqcet.vip、note.cqcet.vip）单独开启 Full (strict) 严格证书校验。",
-        "在 Rules -> Cache Rules 中对静态站点启用边缘缓存，但注意排除 /api/* 接口路径（表达式示例：(http.host eq \"www.cqcet.vip\") and not starts_with(http.request.uri.path, \"/api/\")）。"
+        "在 Rules -> Cache Rules 中对静态站点启用边缘缓存（排除 /api/*），并在其上方新增绕过规则让 /、*.html 与 *.sh 绕过边缘缓存（表达式：(http.host eq \"www.cqcet.vip\") and (http.request.uri.path eq \"/\" or ends_with(http.request.uri.path, \".html\") or ends_with(http.request.uri.path, \".sh\"))），实现发版免手动 Purge。",
+        "在 SSL/TLS -> Edge Certificates 启用 HSTS（切勿勾选 Include subdomains 以免影响 http://test.cqcet.vip）并开启 No-Sniff；在 Speed -> Optimization 关闭 Rocket Loader。",
+        "在 Rules -> Transform Rules -> Modify Response Header 中对 www.cqcet.vip 与 note.cqcet.vip（排除 /api/*）补齐 X-Frame-Options: DENY、Referrer-Policy、Permissions-Policy 与 CSP（需放行 challenges.cloudflare.com 与 https: 探测请求），使 HTTPS 安全评分达到 A+ / 95。"
       ]
     },
     {
       "heading": "三、部署可选 Cloudflare Worker（零密钥泄漏扩展）",
       "bullets": [
-        "Worker 现提供：/api/ip（边缘信息与可选风控）、/api/ip-geo（中文归属地缓存）、/api/myip（纯文本中文 IP）、/api/status（10 个官方状态聚合）、/api/ip-quality（KV 黑名单与 /24 热力图）、/api/turnstile-config & /api/turnstile-verify（人机验证实测）、/api/dig & /api/rdap & /api/https-check（域名与 HTTPS 安全体检）。",
+        "Worker 现提供：/api/health（健康检查与 Colo）、/api/ip（边缘信息与可选风控）、/api/ip-geo（中文归属地缓存）、/api/myip（纯文本中文 IP）、/api/status（10 个官方状态聚合）、/api/ip-quality（KV 黑名单与 /24 热力图，按地区精准判定海外流媒体）、/api/turnstile-config & /api/turnstile-verify（人机验证实测）、/api/dig & /api/rdap & /api/https-check（域名与 HTTPS 安全体检），并默认收紧 CORS 为本站白名单防刷。",
         "在 Cloudflare Workers 和 Pages 部署 api Worker，粘贴仓库 cloudflare-worker/worker.js 内容并点击 Deploy。",
         "（完整免费版 KV 黑名单）在 Cloudflare Storage & Databases -> KV 创建免费命名空间并绑定到 Worker 变量名 IP_LIST_KV（免绑卡、0 扣费）；在 GitHub 仓库 Settings -> Secrets and variables -> Actions 添加 CF_ACCOUNT_ID、CF_KV_NAMESPACE_ID、CF_KV_API_TOKEN，即可由 .github/workflows/sync-ip-lists.yml 每日自动同步 6 大公开名单。",
-        "（可选 Turnstile 实测）在 Cloudflare Turnstile 免费创建 Widget（域名填 www.cqcet.vip），在 Worker 设置普通变量 TURNSTILE_SITEKEY 与加密 Secret TURNSTILE_SECRET（可选 TURNSTILE_HOSTNAMES，默认 www.cqcet.vip,cqcet.vip）。",
+        "（可选 Turnstile 实测）在 Cloudflare Turnstile 免费创建 Widget（域名填 www.cqcet.vip），在 Worker 设置普通变量 TURNSTILE_SITEKEY 并勾选「密钥」加密保存 TURNSTILE_SECRET（可选 TURNSTILE_HOSTNAMES，默认 www.cqcet.vip,cqcet.vip）。",
         "在域名 Workers Routes 中绑定 www.cqcet.vip/api/* 与 test.cqcet.vip/* 指向该 Worker，并在 DNS 添加占位记录 AAAA test -> 100::（开启橙云代理）。",
         "若希望 bare curl test.cqcet.vip 直接返回 200（无 301），先在 Redirect Rules 新建自定义表达式 (not ssl) and (http.host ne \"test.cqcet.vip\") 动态 301 至 concat(\"https://\", http.host, http.request.uri.path) 并保留查询字符串，再关闭全局 Always Use HTTPS。",
         "（推荐）在 Security -> WAF -> Rate limiting rules 使用 Free 计划赠送的 1 条限流规则，对 (http.host eq \"test.cqcet.vip\") or starts_with(http.request.uri.path, \"/api/\") 限制单 IP 每 10 秒不超过 20 次请求。",

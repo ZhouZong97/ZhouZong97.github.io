@@ -3,9 +3,9 @@
   "category": "网站使用与说明",
   "order": 3,
   "tag": "终端工具",
-  "readTime": "3 分钟",
-  "title": "终端一行查 IP（test.cqcet.vip）与地区解锁脚本 check.sh 使用指南",
-  "summary": "同时覆盖免脚本的 curl test.cqcet.vip 中文 IP/归属地查询，以及补充浏览器跨域限制的 check.sh AI 地区解锁检测。",
+  "readTime": "4 分钟",
+  "title": "终端工具指南：test.cqcet.vip 查 IP、check.sh 解锁检测与 nat.sh 精准 NAT1–4",
+  "summary": "涵盖免脚本的 curl test.cqcet.vip 中文 IP 查询、并发提速的 check.sh（14 AI/开发 + 6 流媒体，含识别地区与耗时）以及原生 UDP STUN 的 nat.sh 精准 NAT1–NAT4 检测。",
   "sections": [
     {
       "heading": "一行 curl 直接查当前 IP 与中文归属地",
@@ -15,14 +15,18 @@
       "code": "# 默认自动返回当前连接的 IP 与中文归属地\ncurl test.cqcet.vip\n\n# 仅检测 IPv4 / 仅检测 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台同时查看 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4）\ncurl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip"
     },
     {
-      "heading": "为什么还需要搭配 check.sh 解锁脚本",
+      "heading": "check.sh：并发检测 14 个 AI / 开发平台与 6 个流媒体解锁",
       "paragraphs": [
-        "纯网页前端只能探测与外部网站的连通性和平均 RTT 延迟，受浏览器安全沙箱限制，无法直接读取 ChatGPT / Claude / Gemini 接口的地域解锁响应头。仓库自带的 check.sh 可以补充这一步真实探测。"
-      ]
+        "纯网页前端受浏览器沙箱限制，无法直接读取 ChatGPT / Claude / Gemini / Sora 等接口的地域识别响应。仓库自带的 check.sh 采用并发探测（单栈全量约 8 秒完成），自动解析 /cdn-cgi/trace 真实地区码（如 US）并显示毫秒耗时，覆盖 14 个 AI / 开发平台（ChatGPT、Sora、Gemini、Claude、Grok、Muse、Midjourney、OpenRouter、Cursor、HuggingFace、GitHub、Qwen、DeepSeek、Kimi）以及 6 个海外流媒体/工具（Netflix、Disney+、YouTube、TikTok、Copilot、Perplexity）。"
+      ],
+      "code": "# 一键运行综合检测（IPv4 + IPv6 + 14 AI/开发 + 6 流媒体）\nbash <(curl -Ls https://www.cqcet.vip/check.sh)\n\n# 仅检测 AI / 开发平台，或仅检测流媒体与国际常用平台\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -A\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -S\n\n# 仅检测 IPv4 / IPv6 出口与解锁（可与 -A / -S 组合）\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -M 4\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -M 6\n\n# 查看帮助\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -h"
     },
     {
-      "heading": "check.sh 常用命令参数",
-      "code": "# 一键运行综合检测（IPv4 + IPv6 + AI + 流媒体）\nbash <(curl -Ls https://www.cqcet.vip/check.sh)\n\n# 仅检测 AI 平台 / 仅检测流媒体与国际常用平台\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -A\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -S\n\n# 仅检测 IPv4 / IPv6 出口与解锁（可与 -A / -S 组合）\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -M 4\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -M 6\n\n# 查看帮助\nbash <(curl -Ls https://www.cqcet.vip/check.sh) -h"
+      "heading": "nat.sh：精准 NAT1–NAT4 检测（原生 RFC 3489 UDP STUN）",
+      "paragraphs": [
+        "浏览器沙箱禁止发送原生 UDP CHANGE-REQUEST，网页端只能区分「锥形 NAT1–3 vs 对称型 NAT4」。单独提供的 nat.sh 仅依赖系统自带 python3 标准库（零第三方库、免 Root），即可精确区分 NAT1（全锥形）/ NAT2（地址受限）/ NAT3（端口受限）/ NAT4（对称型）及独立公网 IP，并附 PS5 / Xbox / Switch / P2P 评级与 CGNAT / IPv6 环境提示。"
+      ],
+      "code": "# 一键运行（默认依次尝试国内 MiWiFi 与海外 VoipBuster 节点）\nbash <(curl -Ls https://www.cqcet.vip/nat.sh)\n\n# 指定自定义支持 CHANGE-REQUEST 的 STUN 服务器\nbash <(curl -Ls https://www.cqcet.vip/nat.sh) -s stun.voipbuster.com:3478\n\n# 查看帮助\nbash <(curl -Ls https://www.cqcet.vip/nat.sh) -h"
     },
     {
       "heading": "在开启代理的终端中测试",
