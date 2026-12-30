@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261230a";
-import { mergeCidrs } from "./cidr.js?v=20261230a";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261230b";
+import { mergeCidrs } from "./cidr.js?v=20261230b";
 
 const TOOL_TABS = new Set(["ip-quality", "dig", "dns", "asn"]);
 

@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261230a";
-import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261230a";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261230b";
+import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261230b";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -268,9 +268,6 @@ const MULTI_IP_SOURCES = [
   { key: "identme", region: "us", name: "ident.me（美国/海外）", shortTag: "美国 · ident.me", isDomestic: false },
 ];
 
-const HISTORY_KEY = "ai_radar_history_v1";
-const HISTORY_MAX = 10;
-
 let ipRunId = 0;
 let multiSourceRunId = 0;
 let dnsLeakRunId = 0;
@@ -289,7 +286,6 @@ let latestDnsLeakStatus = "pending";
 let latestV4V6Rows = [];
 let fpPanelExpanded = false;
 const multiSourceState = new Map();
-const selectedHistoryIds = [];
 
 function setText(id, text) {
   const el = document.getElementById(id);
@@ -1824,7 +1820,6 @@ export async function runDnsLeakCheck(geoCache = new Map()) {
 
   renderIpGeoTerminalSummary();
   renderCrossInsights();
-  saveOrUpdateLatestHistory();
 }
 
 export async function runIpDiagnostics() {
@@ -2011,30 +2006,15 @@ export async function runIpDiagnostics() {
   await runSameOriginEdgeCheck(currentRunId);
   if (currentRunId !== ipRunId) return;
   await renderCrossInsights();
-  saveOrUpdateLatestHistory(true);
 }
 
-/* ---------------- Cross Insights, v4 vs v6 Speed, History & Export ---------------- */
+/* ---------------- Cross Insights & v4 vs v6 Speed ---------------- */
 
 export function getLatestDetectedIps() {
   return {
     v4: latestExitState.v4?.ip || "",
     v6: latestExitState.v6?.ip || "",
   };
-}
-
-function maskIpForExport(ip) {
-  const s = String(ip || "").trim();
-  if (!s) return "";
-  if (s.includes(":")) {
-    const parts = s.split(":");
-    return `${parts.slice(0, 3).join(":")}:*:*:*:*`;
-  }
-  const parts = s.split(".");
-  if (parts.length === 4) {
-    return `${parts[0]}.${parts[1]}.*.*`;
-  }
-  return s;
 }
 
 function medianMs(nums) {
@@ -2279,195 +2259,6 @@ async function renderCrossInsights() {
     .join("");
 }
 
-function readHistoryList() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeHistoryList(list) {
-  try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
-  } catch {
-    // ignore quota errors
-  }
-}
-
-function buildCurrentSnapshot() {
-  return {
-    id: `${Date.now()}`,
-    ts: new Date().toLocaleString("zh-CN", { hour12: false }),
-    score: latestAssessment?.score ?? null,
-    v4Ip: latestExitState.v4?.ip || "",
-    v4Loc: latestExitState.v4?.locationLabel || "",
-    v4Cc: latestExitState.v4?.cc || "",
-    v4Type: formatTypeLabel(latestExitState.v4?.type),
-    v6Ip: latestExitState.v6?.ip || "",
-    v6Loc: latestExitState.v6?.locationLabel || "",
-    v6Cc: latestExitState.v6?.cc || "",
-    cnV4Ip: latestCnState.v4?.ip || "",
-    cnV6Ip: latestCnState.v6?.ip || "",
-    dnsStatus: latestDnsLeakStatus,
-    colo: latestEdgeInfo?.colo || "",
-    tzMatch: latestEnvSummary.tzMatch,
-    webrtcLeak: latestEnvSummary.webrtcLeak,
-  };
-}
-
-function saveOrUpdateLatestHistory(forceNew = false) {
-  if (!hasRunIpDiagnostics || (!latestExitState.v4 && !latestExitState.v6)) return;
-  const list = readHistoryList();
-  const snap = buildCurrentSnapshot();
-  if (forceNew || !list.length) {
-    list.unshift(snap);
-  } else {
-    snap.id = list[0].id;
-    snap.ts = list[0].ts;
-    list[0] = snap;
-  }
-  writeHistoryList(list);
-  renderHistorySection();
-}
-
-function renderHistoryDiff() {
-  const diffEl = document.getElementById("history-diff-box");
-  if (!diffEl) return;
-  const list = readHistoryList();
-  if (selectedHistoryIds.length !== 2) {
-    diffEl.innerHTML = "";
-    return;
-  }
-  const a = list.find((x) => x.id === selectedHistoryIds[0]);
-  const b = list.find((x) => x.id === selectedHistoryIds[1]);
-  if (!a || !b) {
-    diffEl.innerHTML = "";
-    return;
-  }
-
-  const mask = document.getElementById("export-mask-ip")?.checked !== false;
-  const fmtIp = (ip) => (mask ? maskIpForExport(ip) : ip) || "--";
-  const dnsText = (s) => (s === "leak" ? "疑似泄露" : s === "clean" ? "未泄露" : s === "direct" ? "直连" : "--");
-  const rows = [
-    ["检测时间", a.ts, b.ts],
-    ["可用度评分", `${a.score ?? "--"} 分`, `${b.score ?? "--"} 分`],
-    ["IPv4 / 地区", `${fmtIp(a.v4Ip)} (${a.v4Cc || "--"})`, `${fmtIp(b.v4Ip)} (${b.v4Cc || "--"})`],
-    ["IPv6 / 地区", `${fmtIp(a.v6Ip)} (${a.v6Cc || "--"})`, `${fmtIp(b.v6Ip)} (${b.v6Cc || "--"})`],
-    ["DNS 泄露", dnsText(a.dnsStatus), dnsText(b.dnsStatus)],
-    ["CF 边缘节点", a.colo || "--", b.colo || "--"],
-    ["时区 / WebRTC", `${a.tzMatch ? "一致" : "不一致"} / ${a.webrtcLeak ? "额外IP" : "正常"}`, `${b.tzMatch ? "一致" : "不一致"} / ${b.webrtcLeak ? "额外IP" : "正常"}`],
-  ];
-
-  diffEl.innerHTML = `
-    <div class="doc-table-wrap" style="margin-top:12px">
-      <table class="doc-table">
-        <thead><tr><th>对比项</th><th>记录 A</th><th>记录 B</th></tr></thead>
-        <tbody>
-          ${rows
-            .map(([k, va, vb]) => {
-              const changed = va !== vb && k !== "检测时间" ? ` class="diff-changed"` : "";
-              return `<tr${changed}><td>${escapeHtml(k)}</td><td class="mono">${escapeHtml(va)}</td><td class="mono">${escapeHtml(vb)}</td></tr>`;
-            })
-            .join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-function renderHistorySection() {
-  const listEl = document.getElementById("history-list");
-  if (!listEl) return;
-  const list = readHistoryList();
-  const mask = document.getElementById("export-mask-ip")?.checked !== false;
-  const fmtIp = (ip) => (mask ? maskIpForExport(ip) : ip) || "--";
-
-  if (!list.length) {
-    listEl.innerHTML = `<div class="muted-text" style="margin:0">暂无本地检测记录（最多保存在浏览器 localStorage 中最近 ${HISTORY_MAX} 次，勾选任意 2 条可对比切换节点前后的变化）。</div>`;
-    renderHistoryDiff();
-    return;
-  }
-
-  listEl.innerHTML = list
-    .map((item) => {
-      const checked = selectedHistoryIds.includes(item.id) ? " checked" : "";
-      return `
-        <label class="history-row">
-          <input type="checkbox" class="history-cb" data-hid="${escapeHtml(item.id)}"${checked} />
-          <span class="mono history-ts">${escapeHtml(item.ts)}</span>
-          <span class="badge badge-${(item.score ?? 0) >= 80 ? "ok" : (item.score ?? 0) >= 60 ? "warn" : "neutral"}">${item.score ?? "--"} 分</span>
-          <span class="mono history-ip">v4: ${escapeHtml(fmtIp(item.v4Ip))} (${escapeHtml(item.v4Cc || "--")})</span>
-          <span class="mono history-ip">v6: ${escapeHtml(fmtIp(item.v6Ip))} (${escapeHtml(item.v6Cc || "--")})</span>
-        </label>
-      `;
-    })
-    .join("");
-
-  listEl.querySelectorAll(".history-cb").forEach((cb) => {
-    cb.addEventListener("change", () => {
-      const id = cb.dataset.hid;
-      if (cb.checked) {
-        if (selectedHistoryIds.length >= 2) {
-          selectedHistoryIds.shift();
-        }
-        selectedHistoryIds.push(id);
-      } else {
-        const idx = selectedHistoryIds.indexOf(id);
-        if (idx >= 0) selectedHistoryIds.splice(idx, 1);
-      }
-      renderHistorySection();
-    });
-  });
-
-  renderHistoryDiff();
-}
-
-export function buildExportReport({ format = "markdown", masked = true } = {}) {
-  const snap = buildCurrentSnapshot();
-  const fmtIp = (ip) => (masked ? maskIpForExport(ip) : ip) || "--";
-  const dnsText =
-    snap.dnsStatus === "leak"
-      ? "疑似泄露"
-      : snap.dnsStatus === "clean"
-        ? "未发现泄露"
-        : snap.dnsStatus === "direct"
-          ? "直连环境"
-          : "待检测";
-
-  if (format === "json") {
-    return JSON.stringify(
-      {
-        exportedAt: new Date().toISOString(),
-        masked,
-        score: snap.score,
-        ipv4: { ip: fmtIp(snap.v4Ip), country: snap.v4Cc, location: snap.v4Loc, type: snap.v4Type },
-        ipv6: { ip: fmtIp(snap.v6Ip), country: snap.v6Cc, location: snap.v6Loc },
-        chinaDirect: { ipv4: fmtIp(snap.cnV4Ip), ipv6: fmtIp(snap.cnV6Ip) },
-        dnsLeak: dnsText,
-        edge: { colo: snap.colo, httpProtocol: latestEdgeInfo?.httpProtocol || "", tlsVersion: latestEdgeInfo?.tlsVersion || "" },
-        browser: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "", tzMatch: snap.tzMatch, webrtcLeak: snap.webrtcLeak },
-        v4v6Speed: latestV4V6Rows,
-      },
-      null,
-      2
-    );
-  }
-
-  return [
-    `# AI Radar 网络体检报告${masked ? "（已脱敏）" : ""}`,
-    `- 生成时间：${snap.ts}`,
-    `- AI 环境评分：${snap.score ?? "--"} / 100`,
-    `- IPv4 主力出口：${fmtIp(snap.v4Ip)}（${snap.v4Loc || "--"} · ${snap.v4Type || "--"}）`,
-    `- IPv6 双栈出口：${fmtIp(snap.v6Ip)}（${snap.v6Loc || "--"}）`,
-    `- 境内直连对照：v4 ${fmtIp(snap.cnV4Ip)} / v6 ${fmtIp(snap.cnV6Ip)}`,
-    `- DNS 泄露检测：${dnsText}`,
-    `- 时区一致性：${snap.tzMatch ? "一致" : "不一致"} · WebRTC：${snap.webrtcLeak ? "存在额外公网地址" : "正常"}`,
-    `- Cloudflare 边缘：${snap.colo || "--"} (${latestEdgeInfo?.tlsVersion || "--"} / ${latestEdgeInfo?.httpProtocol || "--"})`,
-  ].join("\n");
-}
-
 export function initFingerprintPanel() {
   const toggleBtn = document.getElementById("toggle-fp-detail-btn");
   const panel = document.getElementById("dev-fp-panel");
@@ -2482,45 +2273,4 @@ export function initFingerprintPanel() {
       await renderDetailedFingerprint(body, latestEdgeInfo);
     }
   });
-}
-
-export function initHistoryControls(copyFn, toastFn) {
-  document.getElementById("export-mask-ip")?.addEventListener("change", () => {
-    renderHistorySection();
-  });
-
-  document.getElementById("copy-report-md-btn")?.addEventListener("click", () => {
-    if (!hasRunIpDiagnostics) {
-      toastFn("请先点击「开始检测所有 IP 信息」生成报告");
-      return;
-    }
-    const masked = document.getElementById("export-mask-ip")?.checked !== false;
-    copyFn(buildExportReport({ format: "markdown", masked }));
-  });
-
-  document.getElementById("download-report-json-btn")?.addEventListener("click", () => {
-    if (!hasRunIpDiagnostics) {
-      toastFn("请先点击「开始检测所有 IP 信息」生成报告");
-      return;
-    }
-    const masked = document.getElementById("export-mask-ip")?.checked !== false;
-    const blob = new Blob([buildExportReport({ format: "json", masked })], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `ai-radar-report-${Date.now()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(a.href);
-    toastFn("已导出 JSON 报告");
-  });
-
-  document.getElementById("clear-history-btn")?.addEventListener("click", () => {
-    selectedHistoryIds.length = 0;
-    writeHistoryList([]);
-    renderHistorySection();
-    toastFn("已清空本地历史记录");
-  });
-
-  renderHistorySection();
 }

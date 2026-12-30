@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261230a";
+import { escapeHtml, fetchJsonWithTimeout } from "./config.js?v=20261230b";
 
 let allSites = [];
 let activeCategory = "全部";
@@ -113,7 +113,7 @@ export async function initAiNavigation() {
   }
 
   try {
-    allSites = await fetchJsonWithTimeout("./data/ai-sites.json?v=20261230a", 5000);
+    allSites = await fetchJsonWithTimeout("./data/ai-sites.json?v=20261230b", 5000);
     renderCategories();
     renderSites();
   } catch (err) {

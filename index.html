@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261230a" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261230b" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -430,24 +430,6 @@
           <div id="ip-geo-terminal" class="ip-geo-terminal mono">待手动点击「开始检测所有 IP 信息」后生成全中文 IP 归属地与测速汇总...</div>
         </article>
 
-        <!-- Local History Comparison & Masked Report Export -->
-        <article class="card history-card" id="card-history-export">
-          <div class="card-head">
-            <span class="card-label">检测历史对比与脱敏报告导出</span>
-            <div class="card-head-tools">
-              <label class="privacy-toggle" title="导出与对比时自动将 IPv4 后两段、IPv6 后四段打码">
-                <input id="export-mask-ip" type="checkbox" checked />
-                <span>导出打码 IP</span>
-              </label>
-              <button id="copy-report-md-btn" class="copy-mini-btn" type="button">复制 Markdown</button>
-              <button id="download-report-json-btn" class="copy-mini-btn" type="button">导出 JSON</button>
-              <button id="clear-history-btn" class="copy-mini-btn" type="button">清空历史</button>
-            </div>
-          </div>
-          <div id="history-list" class="history-list"></div>
-          <div id="history-diff-box"></div>
-        </article>
-
         <!-- Third-Party Deep Check Quick Links -->
         <article class="card deep-links-card" id="card-deep-links">
           <div class="card-head">
@@ -548,8 +530,8 @@
           <div class="card-head">
             <span class="card-label">域名透视：多源 DoH 一致性 · DNSSEC · SPF/DMARC · RDAP</span>
             <div class="card-head-tools">
-              <button type="button" class="copy-mini-btn" data-dig-preset="cqcet.vip">示例 cqcet.vip</button>
-              <button type="button" class="copy-mini-btn" data-dig-preset="cloudflare.com">cloudflare.com</button>
+              <button type="button" class="copy-mini-btn" data-dig-preset="baidu.com">示例 baidu.com</button>
+              <button type="button" class="copy-mini-btn" data-dig-preset="google.com">google.com</button>
             </div>
           </div>
           <div class="tool-input-row">
@@ -831,6 +813,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261230a"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261230b"></script>
 </body>
 </html>

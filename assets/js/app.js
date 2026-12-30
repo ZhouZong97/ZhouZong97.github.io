@@ -5,22 +5,21 @@ import {
   initDeepLinkControls,
   initDeviceBrowserInfo,
   initFingerprintPanel,
-  initHistoryControls,
   initPrivacyControls,
   runDnsLeakCheck,
   runIpDiagnostics,
   runMultiSourceIpChecks,
   runV4V6SpeedComparison,
-} from "./ip-check.js?v=20261230a";
+} from "./ip-check.js?v=20261230b";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261230a";
-import { initAiNavigation } from "./nav.js?v=20261230a";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261230a";
-import { activateToolTab, initToolsPage } from "./tools.js?v=20261230a";
+} from "./ai-status.js?v=20261230b";
+import { initAiNavigation } from "./nav.js?v=20261230b";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261230b";
+import { activateToolTab, initToolsPage } from "./tools.js?v=20261230b";
 
 const ROUTES = {
   ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
@@ -173,7 +172,6 @@ function bootstrap() {
   initPrivacyControls();
   initDeviceBrowserInfo();
   initFingerprintPanel();
-  initHistoryControls(copyText, showToast);
   initDeepLinkControls();
   initToolsPage(copyText, showToast, getLatestDetectedIps);
   initStatusRangeSwitcher();

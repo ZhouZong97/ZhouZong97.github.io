@@ -171,7 +171,7 @@ check_ai_service() {
       printf "  %-14s: %b可访问 (HTTP %s)%b\n" "$name" "$C_GREEN" "$code" "$C_RESET"
       ;;
     403)
-      printf "  %-14s: %b受限或触发人机拦截 (HTTP 403)%b\n" "$name" "$C_YELLOW" "$C_RESET"
+      printf "  %-14s: %b可连通（触发 WAF / 人机验证，HTTP 403，浏览器通常可正常打开）%b\n" "$name" "$C_YELLOW" "$C_RESET"
       ;;
     *)
       printf "  %-14s: %b异常状态 (HTTP %s)%b\n" "$name" "$C_YELLOW" "$code" "$C_RESET"
@@ -273,10 +273,75 @@ check_tiktok() {
     return
   fi
   if [ "$code" = "403" ]; then
-    printf "  %-14s: %b受限或拦截 (HTTP 403)%b\n" "TikTok" "$C_YELLOW" "$C_RESET"
+    printf "  %-14s: %b可连通（触发 WAF / 人机验证，HTTP 403，浏览器通常可正常打开）%b\n" "TikTok" "$C_YELLOW" "$C_RESET"
     return
   fi
   printf "  %-14s: %b异常状态 (HTTP %s)%b\n" "TikTok" "$C_YELLOW" "$code" "$C_RESET"
+}
+
+check_copilot() {
+  local family="$1"
+  local resp code remote_ip body stack_cc fb_resp fb_code fb_remote
+  resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -w "\nHTTP_CODE:%{http_code}\nREMOTE_IP:%{remote_ip}" "https://copilot.microsoft.com/" 2>/dev/null || true)
+  code=$(printf '%s\n' "$resp" | sed -n 's/^HTTP_CODE://p' | tail -n 1)
+  remote_ip=$(printf '%s\n' "$resp" | sed -n 's/^REMOTE_IP://p' | tail -n 1)
+  body=$(printf '%s\n' "$resp" | sed -e '/^HTTP_CODE:/d' -e '/^REMOTE_IP:/d')
+  stack_cc=$(get_stack_cc "$family")
+
+  if [ -n "$code" ] && [ "$code" != "000" ]; then
+    if [ "$family" = "6" ] && ! is_real_ipv6_remote "$remote_ip"; then
+      printf "  %-14s: %b不可用（无 IPv6 解析 / 已回退 IPv4: %s）%b\n" "Copilot" "$C_RED" "${remote_ip:-unknown}" "$C_RESET"
+      return
+    fi
+    if printf '%s' "$body" | grep -qiE "not available in your country|unsupported region"; then
+      printf "  %-14s: %b不支持当前地区 (HTTP %s)%b\n" "Copilot" "$C_RED" "$code" "$C_RESET"
+      return
+    fi
+    if is_restricted_cc "$stack_cc" && [ "$code" != "403" ]; then
+      printf "  %-14s: %b不支持当前地区（出口 %s，HTTP %s）%b\n" "Copilot" "$C_RED" "$stack_cc" "$code" "$C_RESET"
+      return
+    fi
+    case "$code" in
+      200|301|302)
+        printf "  %-14s: %b可访问 (HTTP %s)%b\n" "Copilot" "$C_GREEN" "$code" "$C_RESET"
+        ;;
+      403)
+        printf "  %-14s: %b可连通（触发 WAF / 人机验证，HTTP 403，浏览器通常可正常打开）%b\n" "Copilot" "$C_YELLOW" "$C_RESET"
+        ;;
+      *)
+        printf "  %-14s: %b异常状态 (HTTP %s)%b\n" "Copilot" "$C_YELLOW" "$code" "$C_RESET"
+        ;;
+    esac
+    return
+  fi
+
+  fb_resp=$(curl "-${family}" -sL --max-time 8 -A "$UA" -o /dev/null -w "HTTP_CODE:%{http_code}\nREMOTE_IP:%{remote_ip}" "https://edgeservices.bing.com/edgesvc/chat" 2>/dev/null || true)
+  fb_code=$(printf '%s\n' "$fb_resp" | sed -n 's/^HTTP_CODE://p' | tail -n 1)
+  fb_remote=$(printf '%s\n' "$fb_resp" | sed -n 's/^REMOTE_IP://p' | tail -n 1)
+
+  if [ -z "$fb_code" ] || [ "$fb_code" = "000" ]; then
+    printf "  %-14s: %b不可达 / 连接超时%b\n" "Copilot" "$C_RED" "$C_RESET"
+    return
+  fi
+  if [ "$family" = "6" ] && ! is_real_ipv6_remote "$fb_remote"; then
+    printf "  %-14s: %b不可用（无 IPv6 解析 / 已回退 IPv4: %s）%b\n" "Copilot" "$C_RED" "${fb_remote:-unknown}" "$C_RESET"
+    return
+  fi
+  if is_restricted_cc "$stack_cc" && [ "$fb_code" != "403" ]; then
+    printf "  %-14s: %b不支持当前地区（出口 %s，HTTP %s）%b\n" "Copilot" "$C_RED" "$stack_cc" "$fb_code" "$C_RESET"
+    return
+  fi
+  case "$fb_code" in
+    200|301|302)
+      printf "  %-14s: %b可访问（主域 TLS 被重置，建议将 copilot.microsoft.com 加入代理）%b\n" "Copilot" "$C_YELLOW" "$C_RESET"
+      ;;
+    403)
+      printf "  %-14s: %b可连通（触发 WAF / 人机验证，HTTP 403，浏览器通常可正常打开）%b\n" "Copilot" "$C_YELLOW" "$C_RESET"
+      ;;
+    *)
+      printf "  %-14s: %b异常状态 (HTTP %s)%b\n" "Copilot" "$C_YELLOW" "$fb_code" "$C_RESET"
+      ;;
+  esac
 }
 
 run_ai_suite() {
@@ -300,8 +365,8 @@ run_streaming_suite() {
   check_ai_service "$family" "Disney+" "https://www.disneyplus.com/" "unavailable|not available in your region|sorry, disney" 1
   check_youtube "$family"
   check_tiktok "$family"
-  check_ai_service "$family" "Copilot" "https://copilot.microsoft.com/" "not available in your country|unsupported region" 1
-  check_ai_service "$family" "Perplexity" "https://www.perplexity.ai/" "unsupported|not available in your country" 1
+  check_copilot "$family"
+  check_ai_service "$family" "Perplexity" "https://www.perplexity.ai/cdn-cgi/trace" "loc=(CN|HK|MO|RU|BY|KP|IR)" 1
 }
 
 run_suites_for_family() {

@@ -2415,8 +2415,7 @@ body.mask-cn-info [data-privacy~="cn"] {
 
 /* Cross Insights */
 .insights-card,
-.v4v6-speed-card,
-.history-card {
+.v4v6-speed-card {
   margin-top: 16px;
 }
 
@@ -2451,43 +2450,6 @@ body.mask-cn-info [data-privacy~="cn"] {
 .insight-info { border-left-color: var(--accent); }
 .insight-warn { border-left-color: var(--warn); }
 .insight-bad { border-left-color: var(--bad); }
-
-/* History & Diff */
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.history-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-subtle);
-  cursor: pointer;
-  font-size: 0.82rem;
-}
-
-.history-row:hover {
-  border-color: var(--border-strong);
-}
-
-.history-ts {
-  color: var(--text-strong);
-  font-weight: 600;
-}
-
-.history-ip {
-  color: var(--text-muted);
-}
-
-.diff-changed td {
-  background: var(--warn-soft);
-}
 
 /* Network Toolbox */
 .tool-tabs {
