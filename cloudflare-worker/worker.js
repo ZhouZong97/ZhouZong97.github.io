@@ -13,7 +13,6 @@
  *   GET  /api/dig?domain=...    -> Multi-DoH DNS consistency, DNSSEC, SPF/DMARC check
  *   GET  /api/rdap?domain=...   -> Cached IANA RDAP registration lookup
  *   GET  /api/https-check?domain=... -> HTTP->HTTPS redirect, 6 security headers, HTTP/3 & optional crt.sh cert
- *   GET  /api/asn?q=...         -> Cached RIPEstat IP/ASN overview, neighbours & announced prefixes
  *   GET  https?://test.cqcet.vip/ -> Plain-text Chinese IP + geolocation (curl test.cqcet.vip)
  *
  * Optional KV Binding:
@@ -1250,114 +1249,6 @@ async function handleRdap(request, ctx) {
   return jsonResponse(request, payload, 200, { "Cache-Control": "public, max-age=3600" });
 }
 
-/* ---------------- ASN Lookup (RIPEstat) ---------------- */
-
-async function handleAsn(request, ctx) {
-  const url = new URL(request.url);
-  const raw = String(url.searchParams.get("q") || "").trim();
-  if (!raw) {
-    return jsonResponse(request, { ok: false, error: "请输入 IP 或 ASN（如 AS4134 / 1.1.1.1）" }, 400);
-  }
-
-  const cache = caches.default;
-  const cacheKey = new Request(`https://ai-radar-internal.local/api/asn-v1/${encodeURIComponent(raw.toUpperCase())}`);
-  const cached = await cache.match(cacheKey);
-  if (cached) {
-    return jsonResponse(request, await cached.json(), 200, { "Cache-Control": "public, max-age=21600" });
-  }
-
-  let asnNum = "";
-  let queriedIp = "";
-  let queriedPrefix = "";
-
-  const asMatch = raw.match(/^(?:AS)?(\d{1,10})$/i);
-  if (asMatch) {
-    asnNum = asMatch[1];
-  } else if (isValidIp(raw)) {
-    queriedIp = raw;
-    const netInfo = await fetchJsonSafe(
-      `https://stat.ripe.net/data/network-info/data.json?resource=${encodeURIComponent(raw)}`,
-      {},
-      7000
-    );
-    const asns = netInfo?.data?.asns;
-    if (!Array.isArray(asns) || !asns.length) {
-      return jsonResponse(request, { ok: false, error: "未能查询到该 IP 所属的 ASN" }, 404);
-    }
-    asnNum = String(asns[0]);
-    queriedPrefix = String(netInfo?.data?.prefix || "");
-  } else {
-    return jsonResponse(request, { ok: false, error: "格式无效，请输入 IPv4 / IPv6 地址或 AS 号（例如 AS4134）" }, 400);
-  }
-
-  const resource = `AS${asnNum}`;
-  const [overview, prefixesData, neighboursData] = await Promise.all([
-    fetchJsonSafe(`https://stat.ripe.net/data/as-overview/data.json?resource=${encodeURIComponent(resource)}`, {}, 7000),
-    fetchJsonSafe(`https://stat.ripe.net/data/announced-prefixes/data.json?resource=${encodeURIComponent(resource)}`, {}, 8000),
-    fetchJsonSafe(`https://stat.ripe.net/data/asn-neighbours/data.json?resource=${encodeURIComponent(resource)}`, {}, 5000),
-  ]);
-
-  if (!overview?.data) {
-    return jsonResponse(request, { ok: false, error: "RIPEstat 查询超时或未找到该 ASN" }, 502);
-  }
-
-  const allPrefixes = Array.isArray(prefixesData?.data?.prefixes)
-    ? prefixesData.data.prefixes.map((p) => String(p.prefix || "")).filter(Boolean)
-    : [];
-  const ipv4Prefixes = [];
-  const ipv6Prefixes = [];
-  for (const p of allPrefixes) {
-    if (p.includes(":")) ipv6Prefixes.push(p);
-    else ipv4Prefixes.push(p);
-  }
-
-  let neighbours = null;
-  if (neighboursData?.data?.neighbour_counts) {
-    const list = Array.isArray(neighboursData.data.neighbours) ? neighboursData.data.neighbours : [];
-    const pick = (type) =>
-      list
-        .filter((n) => n.type === type)
-        .sort((a, b) => (b.power || 0) - (a.power || 0))
-        .slice(0, 12)
-        .map((n) => `AS${n.asn}`);
-    neighbours = {
-      leftCount: neighboursData.data.neighbour_counts.left || 0,
-      rightCount: neighboursData.data.neighbour_counts.right || 0,
-      uncertainCount: neighboursData.data.neighbour_counts.uncertain || 0,
-      upstreams: pick("left"),
-      downstreams: pick("right"),
-      peers: pick("uncertain"),
-    };
-  }
-
-  const payload = {
-    ok: true,
-    asn: resource,
-    holder: String(overview.data.holder || ""),
-    announced: Boolean(overview.data.announced),
-    block: overview.data.block?.name || overview.data.block?.desc || "",
-    queriedIp,
-    queriedPrefix,
-    ipv4Count: ipv4Prefixes.length,
-    ipv6Count: ipv6Prefixes.length,
-    ipv4Prefixes: ipv4Prefixes.slice(0, 2000),
-    ipv6Prefixes: ipv6Prefixes.slice(0, 2000),
-    truncated: ipv4Prefixes.length > 2000 || ipv6Prefixes.length > 2000,
-    neighbours,
-  };
-
-  ctx.waitUntil(
-    cache.put(
-      cacheKey,
-      new Response(JSON.stringify(payload), {
-        headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=21600" },
-      })
-    )
-  );
-
-  return jsonResponse(request, payload, 200, { "Cache-Control": "public, max-age=21600" });
-}
-
 /* ---------------- HTTPS Redirect & Security Headers Check ---------------- */
 
 function parseHstsHeader(raw) {
@@ -1561,8 +1452,6 @@ export default {
         return handleRdap(request, ctx);
       case "/api/https-check":
         return handleHttpsCheck(request, ctx);
-      case "/api/asn":
-        return handleAsn(request, ctx);
       default:
         return jsonResponse(request, { error: "Not Found" }, 404);
     }

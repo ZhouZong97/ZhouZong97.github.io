@@ -18,7 +18,6 @@ export const SAME_ORIGIN_API = {
   DIG: "/api/dig",
   RDAP: "/api/rdap",
   HTTPS_CHECK: "/api/https-check",
-  ASN: "/api/asn",
 };
 
 export function escapeHtml(str) {

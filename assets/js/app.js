@@ -11,23 +11,23 @@ import {
   runIpDiagnostics,
   runMultiSourceIpChecks,
   runV4V6SpeedComparison,
-} from "./ip-check.js?v=20261231a";
+} from "./ip-check.js?v=20261231b";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261231a";
-import { initAiNavigation } from "./nav.js?v=20261231a";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231a";
-import { activateToolTab, initToolsPage } from "./tools.js?v=20261231a";
-import { initGamingNatPage, refreshCgnatDetectedIps } from "./gaming-nat.js?v=20261231a";
+} from "./ai-status.js?v=20261231b";
+import { initAiNavigation } from "./nav.js?v=20261231b";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231b";
+import { activateToolTab, initToolsPage } from "./tools.js?v=20261231b";
+import { initGamingNatPage, refreshCgnatDetectedIps } from "./gaming-nat.js?v=20261231b";
 
 const DETECT_ROUTES = new Set(["ip", "tools", "ai", "gaming"]);
 
 const ROUTES = {
   ip: "AI Radar · 基础网络检测（IPv4/IPv6 双栈）",
-  tools: "AI Radar · 深度网络检测（环境画像 / IP 质量 / 域名 / DoH / ASN）",
+  tools: "AI Radar · 深度网络检测（环境画像 / IP 质量 / 域名 / DoH）",
   ai: "AI Radar · AI 检测与网站导航",
   gaming: "AI Radar · 游戏延迟与 NAT / CGNAT 检测",
   status: "AI Radar · AI 状态监测与 3次均速测速",

@@ -1,7 +1,6 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231a";
-import { mergeCidrs } from "./cidr.js?v=20261231a";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231b";
 
-const TOOL_TABS = new Set(["env-deep", "ip-quality", "dig", "dns", "asn"]);
+const TOOL_TABS = new Set(["env-deep", "ip-quality", "dig", "dns"]);
 
 const HEATMAP_TAGS = [
   { key: "ipsum", bit: 1, label: "IPsum" },
@@ -100,11 +99,6 @@ let activeToolTab = "env-deep";
 let turnstileWidgetId = null;
 let turnstileScriptPromise = null;
 let turnstileStartMs = 0;
-
-let latestAsnData = null;
-let asnPrefixFamily = "v4";
-let asnPrefixPage = 1;
-const ASN_PAGE_SIZE = 50;
 
 function randomHex(len = 8) {
   const bytes = new Uint8Array(Math.ceil(len / 2));
@@ -677,155 +671,6 @@ async function runDohBenchmark() {
   toastFn("DoH 测速完成");
 }
 
-/* ---------------- 5. ASN Lookup & CIDR Merger ---------------- */
-
-function renderAsnPrefixes() {
-  const wrap = document.getElementById("asn-prefix-list");
-  const pager = document.getElementById("asn-prefix-pager");
-  const filterInput = document.getElementById("asn-prefix-filter");
-  if (!wrap || !latestAsnData) return;
-
-  const list = asnPrefixFamily === "v6" ? latestAsnData.ipv6Prefixes || [] : latestAsnData.ipv4Prefixes || [];
-  const kw = (filterInput?.value || "").trim().toLowerCase();
-  const filtered = kw ? list.filter((p) => p.toLowerCase().includes(kw)) : list;
-  const totalPages = Math.max(1, Math.ceil(filtered.length / ASN_PAGE_SIZE));
-  if (asnPrefixPage > totalPages) asnPrefixPage = totalPages;
-  const start = (asnPrefixPage - 1) * ASN_PAGE_SIZE;
-  const pageItems = filtered.slice(start, start + ASN_PAGE_SIZE);
-
-  wrap.innerHTML = pageItems.length
-    ? pageItems.map((p) => `<code class="asn-prefix-chip mono">${escapeHtml(p)}</code>`).join("")
-    : `<span class="muted-text">没有匹配的宣告前缀</span>`;
-
-  if (pager) {
-    pager.innerHTML = `
-      <button type="button" class="copy-mini-btn" id="asn-prev-page"${asnPrefixPage <= 1 ? " disabled" : ""}>上一页</button>
-      <span class="mono muted-text">${asnPrefixPage} / ${totalPages}（共 ${filtered.length} 条${latestAsnData.truncated ? "，已截断至 2000 条" : ""}）</span>
-      <button type="button" class="copy-mini-btn" id="asn-next-page"${asnPrefixPage >= totalPages ? " disabled" : ""}>下一页</button>
-    `;
-    document.getElementById("asn-prev-page")?.addEventListener("click", () => {
-      if (asnPrefixPage > 1) {
-        asnPrefixPage -= 1;
-        renderAsnPrefixes();
-      }
-    });
-    document.getElementById("asn-next-page")?.addEventListener("click", () => {
-      if (asnPrefixPage < totalPages) {
-        asnPrefixPage += 1;
-        renderAsnPrefixes();
-      }
-    });
-  }
-}
-
-async function runAsnLookup(presetQuery = "") {
-  const input = document.getElementById("asn-input");
-  const resultEl = document.getElementById("asn-result");
-  if (!input || !resultEl) return;
-  const q = (presetQuery || input.value).trim();
-  if (!q) {
-    toastFn("请输入 IP 或 AS 号（如 AS4134）");
-    return;
-  }
-  input.value = q;
-  resultEl.innerHTML = `<div class="empty-state">正在从 RIPEstat 查询 ${escapeHtml(q)}...</div>`;
-
-  try {
-    const data = await fetchJsonWithTimeout(`${SAME_ORIGIN_API.ASN}?q=${encodeURIComponent(q)}`, 12000);
-    if (!data?.ok) throw new Error(data?.error || "查询失败");
-    latestAsnData = data;
-    asnPrefixFamily = "v4";
-    asnPrefixPage = 1;
-
-    const nb = data.neighbours;
-    const nbHtml = nb
-      ? `
-        <dl class="kv-list" style="margin-top:8px">
-          <div><dt>上游 (Upstream)</dt><dd class="mono">${nb.leftCount} 个${nb.upstreams?.length ? ` · ${escapeHtml(nb.upstreams.slice(0, 6).join(", "))}` : ""}</dd></div>
-          <div><dt>下游 (Downstream)</dt><dd class="mono">${nb.rightCount} 个${nb.downstreams?.length ? ` · ${escapeHtml(nb.downstreams.slice(0, 6).join(", "))}` : ""}</dd></div>
-          <div><dt>对等/其他 (Peer)</dt><dd class="mono">${nb.uncertainCount} 个${nb.peers?.length ? ` · ${escapeHtml(nb.peers.slice(0, 6).join(", "))}` : ""}</dd></div>
-        </dl>`
-      : `<p class="muted-text" style="margin:6px 0 0">邻接关系查询超时，已跳过（不影响前缀结果）。</p>`;
-
-    resultEl.innerHTML = `
-      <div class="card tool-subcard">
-        <div class="card-head">
-          <span class="card-label"><strong>${escapeHtml(data.asn)}</strong> · ${escapeHtml(data.holder || "未知机构")}</span>
-          <span class="badge badge-${data.announced ? "ok" : "warn"}">${data.announced ? "正在宣告" : "未宣告"}</span>
-        </div>
-        <dl class="kv-list">
-          ${data.queriedIp ? `<div><dt>查询 IP / 所属前缀</dt><dd class="mono">${escapeHtml(data.queriedIp)} → ${escapeHtml(data.queriedPrefix || "--")}</dd></div>` : ""}
-          <div><dt>注册号段 / 机构</dt><dd class="mono">${escapeHtml(data.block || "--")}</dd></div>
-          <div><dt>IPv4 宣告前缀</dt><dd class="mono">${data.ipv4Count} 条</dd></div>
-          <div><dt>IPv6 宣告前缀</dt><dd class="mono">${data.ipv6Count} 条</dd></div>
-        </dl>
-        ${nbHtml}
-      </div>
-
-      <div class="card tool-subcard" style="margin-top:14px">
-        <div class="card-head">
-          <div class="range-switcher">
-            <button type="button" class="range-btn active" id="asn-tab-v4">IPv4 (${data.ipv4Count})</button>
-            <button type="button" class="range-btn" id="asn-tab-v6">IPv6 (${data.ipv6Count})</button>
-          </div>
-          <div class="card-head-tools">
-            <input id="asn-prefix-filter" class="tool-inline-input" type="search" placeholder="筛选前缀..." />
-            <button type="button" class="copy-mini-btn" id="asn-copy-v4">复制全部 v4</button>
-            <button type="button" class="copy-mini-btn" id="asn-copy-v6">复制全部 v6</button>
-          </div>
-        </div>
-        <div id="asn-prefix-list" class="asn-prefix-grid"></div>
-        <div id="asn-prefix-pager" class="asn-pager"></div>
-      </div>
-    `;
-
-    document.getElementById("asn-tab-v4")?.addEventListener("click", (e) => {
-      asnPrefixFamily = "v4";
-      asnPrefixPage = 1;
-      e.currentTarget.classList.add("active");
-      document.getElementById("asn-tab-v6")?.classList.remove("active");
-      renderAsnPrefixes();
-    });
-    document.getElementById("asn-tab-v6")?.addEventListener("click", (e) => {
-      asnPrefixFamily = "v6";
-      asnPrefixPage = 1;
-      e.currentTarget.classList.add("active");
-      document.getElementById("asn-tab-v4")?.classList.remove("active");
-      renderAsnPrefixes();
-    });
-    document.getElementById("asn-prefix-filter")?.addEventListener("input", () => {
-      asnPrefixPage = 1;
-      renderAsnPrefixes();
-    });
-    document.getElementById("asn-copy-v4")?.addEventListener("click", () => {
-      copyFn((data.ipv4Prefixes || []).join("\n"));
-    });
-    document.getElementById("asn-copy-v6")?.addEventListener("click", () => {
-      copyFn((data.ipv6Prefixes || []).join("\n"));
-    });
-    renderAsnPrefixes();
-  } catch (err) {
-    resultEl.innerHTML = `<div class="empty-state">ASN 查询失败：${escapeHtml(err.message)}。请确认 Worker 已更新部署。</div>`;
-  }
-}
-
-function runCidrMerge() {
-  const input = document.getElementById("cidr-input");
-  const output = document.getElementById("cidr-output");
-  const statsEl = document.getElementById("cidr-stats");
-  if (!input || !output || !statsEl) return;
-
-  const res = mergeCidrs(input.value);
-  const lines = [...res.ipv4, ...res.ipv6];
-  output.value = lines.join("\n");
-
-  const ratio = res.inputCount > 0 ? Math.round((1 - res.outputCount / res.inputCount) * 100) : 0;
-  const invalidNote = res.invalid.length
-    ? ` · <span style="color:var(--warn)">跳过 ${res.invalid.length} 行无效输入（${escapeHtml(res.invalid.slice(0, 3).join("；"))}）</span>`
-    : "";
-  statsEl.innerHTML = `输入 <strong>${res.inputCount}</strong> 条 → 合并后 <strong>${res.outputCount}</strong> 条（IPv4: ${res.ipv4.length}，IPv6: ${res.ipv6.length}，精简 ${ratio}%）${invalidNote}`;
-}
-
 export function initToolsPage(onCopy, onToast, getDetectedIps) {
   copyFn = onCopy || (() => {});
   toastFn = onToast || (() => {});
@@ -878,42 +723,4 @@ export function initToolsPage(onCopy, onToast, getDetectedIps) {
 
   // DoH Benchmark
   document.getElementById("doh-start-btn")?.addEventListener("click", runDohBenchmark);
-
-  // ASN
-  document.getElementById("asn-query-btn")?.addEventListener("click", () => runAsnLookup());
-  document.getElementById("asn-input")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") runAsnLookup();
-  });
-  document.querySelectorAll("[data-asn-preset]").forEach((btn) => {
-    btn.addEventListener("click", () => runAsnLookup(btn.dataset.asnPreset || ""));
-  });
-
-  // CIDR Merger
-  document.getElementById("cidr-merge-btn")?.addEventListener("click", runCidrMerge);
-  document.getElementById("cidr-copy-btn")?.addEventListener("click", () => {
-    const out = document.getElementById("cidr-output")?.value || "";
-    if (!out) {
-      toastFn("暂无可复制的合并结果");
-      return;
-    }
-    copyFn(out);
-  });
-  document.getElementById("cidr-clear-btn")?.addEventListener("click", () => {
-    document.getElementById("cidr-input").value = "";
-    document.getElementById("cidr-output").value = "";
-    document.getElementById("cidr-stats").textContent = "等待输入 IP 或 CIDR 网段（每行一条，支持混合 IPv4 / IPv6 与 # 注释）";
-  });
-  document.getElementById("cidr-sample-btn")?.addEventListener("click", () => {
-    document.getElementById("cidr-input").value = [
-      "# 示例：相邻与重叠网段合并",
-      "192.0.2.0/25",
-      "192.0.2.128/25",
-      "192.0.2.10/32",
-      "198.51.100.0/24",
-      "198.51.101.0/24",
-      "2001:db8:1::/49",
-      "2001:db8:1:8000::/49",
-    ].join("\n");
-    runCidrMerge();
-  });
 }

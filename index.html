@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261231a" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261231b" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -385,7 +385,7 @@
         <div>
           <span class="section-eyebrow">02 // DEEP NETWORK &amp; SECURITY DIAGNOSTICS</span>
           <h1>深度网络检测</h1>
-          <p class="page-desc">收纳进阶细节与专业排查工具：边缘风控、综合发现、v4/v6 速度对比、40+ 项浏览器画像、任意 IP 质量与 <code>/24</code> 热力图、域名与 HTTPS 安全体检、DoH 测速及 ASN / CIDR 工具。</p>
+          <p class="page-desc">收纳进阶细节与专业排查工具：边缘风控、综合发现、v4/v6 速度对比、40+ 项浏览器画像、任意 IP 质量与 <code>/24</code> 热力图、域名与 HTTPS 安全体检及 DoH 测速。</p>
         </div>
       </div>
 
@@ -394,7 +394,6 @@
         <button type="button" class="filter-pill" data-tool-tab="ip-quality">IP 质量与 C 段</button>
         <button type="button" class="filter-pill" data-tool-tab="dig">域名与 HTTPS 体检</button>
         <button type="button" class="filter-pill" data-tool-tab="dns">DoH DNS 测速</button>
-        <button type="button" class="filter-pill" data-tool-tab="asn">ASN 与 CIDR 工具</button>
       </div>
 
       <!-- Tool 0: Deep Environment & Risk Details -->
@@ -577,46 +576,6 @@
           </div>
         </article>
       </div>
-
-      <!-- Tool 4: ASN Lookup & CIDR Merger -->
-      <div class="tool-panel" data-tool-panel="asn">
-        <article class="card tool-card">
-          <div class="card-head">
-            <span class="card-label">单 IP / 单 ASN 查询（RIPEstat 实时聚合与缓存）</span>
-            <div class="card-head-tools">
-              <button type="button" class="copy-mini-btn" data-asn-preset="AS4134">AS4134</button>
-              <button type="button" class="copy-mini-btn" data-asn-preset="AS4837">AS4837</button>
-              <button type="button" class="copy-mini-btn" data-asn-preset="AS9808">AS9808</button>
-              <button type="button" class="copy-mini-btn" data-asn-preset="AS13335">AS13335</button>
-              <button type="button" class="copy-mini-btn" data-asn-preset="AS15169">AS15169</button>
-            </div>
-          </div>
-          <div class="tool-input-row">
-            <input id="asn-input" class="tool-input mono" type="text" placeholder="输入 IPv4 / IPv6 或 AS 号（如 AS4134、1.1.1.1）..." />
-            <button id="asn-query-btn" class="btn btn-primary btn-sm" type="button">查询 ASN</button>
-          </div>
-          <div id="asn-result" class="tool-result">
-            <div class="empty-state">输入任意 IP 或 AS 号查看归属机构、上下游邻接网络与全部 IPv4 / IPv6 宣告前缀（不做全网榜单）。</div>
-          </div>
-        </article>
-
-        <article class="card tool-card" style="margin-top:16px">
-          <div class="card-head">
-            <span class="card-label">CIDR 前缀合并与聚合工具（纯浏览器本地计算）</span>
-            <div class="card-head-tools">
-              <button id="cidr-sample-btn" class="copy-mini-btn" type="button">载入示例</button>
-              <button id="cidr-clear-btn" class="copy-mini-btn" type="button">清空</button>
-              <button id="cidr-copy-btn" class="copy-mini-btn" type="button">复制结果</button>
-              <button id="cidr-merge-btn" class="btn btn-primary btn-sm" type="button">合并聚合</button>
-            </div>
-          </div>
-          <p id="cidr-stats" class="muted-text" style="margin-top:0">等待输入 IP 或 CIDR 网段（每行一条，支持混合 IPv4 / IPv6 与 <code>#</code> 注释，写软路由/防火墙分流规则很顺手）。</p>
-          <div class="cidr-grid">
-            <textarea id="cidr-input" class="cidr-textarea mono" rows="8" placeholder="192.0.2.0/25&#10;192.0.2.128/25&#10;2001:db8:1::/49&#10;2001:db8:1:8000::/49"></textarea>
-            <textarea id="cidr-output" class="cidr-textarea mono" rows="8" readonly placeholder="合并后的最优 CIDR 将显示在这里..."></textarea>
-          </div>
-        </article>
-      </div>
     </section>
 
     <!-- Page 3: AI Official Status (24h/60m Timeline) & 3-Sample RTT Connectivity -->
@@ -718,6 +677,59 @@
         <div id="score-breakdown" class="score-breakdown"></div>
       </article>
 
+      <article class="card ai-env-snapshot-card" id="card-ai-env-snapshot" style="margin-bottom:18px">
+        <div class="card-head">
+          <span class="card-label">AI 访问关键环境速览（境内外 IP / DNS / WebRTC / 时区）</span>
+          <span id="ai-snap-badge" class="badge badge-neutral">待检测</span>
+        </div>
+        <div class="ai-snap-grid">
+          <div class="ai-snap-tile">
+            <div class="ai-snap-tile-head">
+              <span class="ai-snap-title">海外主力出口</span>
+              <span id="ai-snap-overseas-badge" class="badge badge-neutral">待检测</span>
+            </div>
+            <div class="ai-snap-row"><span class="proto-tag proto-v4">IPv4</span><code id="ai-snap-overseas-v4" class="mono" data-privacy="ip">待手动检测</code></div>
+            <div class="ai-snap-row"><span class="proto-tag proto-v6">IPv6</span><code id="ai-snap-overseas-v6" class="mono" data-privacy="ip">待手动检测</code></div>
+          </div>
+          <div class="ai-snap-tile">
+            <div class="ai-snap-tile-head">
+              <span class="ai-snap-title">境内直连对照</span>
+              <span id="ai-snap-cn-badge" class="badge badge-neutral">待检测</span>
+            </div>
+            <div class="ai-snap-row"><span class="proto-tag proto-v4">IPv4</span><code id="ai-snap-cn-v4" class="mono" data-privacy="ip cn">待手动检测</code></div>
+            <div class="ai-snap-row"><span class="proto-tag proto-v6">IPv6</span><code id="ai-snap-cn-v6" class="mono" data-privacy="ip cn">待手动检测</code></div>
+          </div>
+          <div class="ai-snap-tile">
+            <div class="ai-snap-tile-head">
+              <span class="ai-snap-title">DNS 泄露检测</span>
+              <span id="ai-snap-dns-badge" class="badge badge-neutral">待检测</span>
+            </div>
+            <p id="ai-snap-dns-detail" class="ai-snap-detail">待手动检测 DNS 解析出口与主力出口是否一致。</p>
+          </div>
+          <div class="ai-snap-tile">
+            <div class="ai-snap-tile-head">
+              <span class="ai-snap-title">WebRTC 探测</span>
+              <span id="ai-snap-webrtc-badge" class="badge badge-neutral">待检测</span>
+            </div>
+            <p id="ai-snap-webrtc-detail" class="ai-snap-detail">待手动检测是否暴露额外公网地址。</p>
+          </div>
+          <div class="ai-snap-tile">
+            <div class="ai-snap-tile-head">
+              <span class="ai-snap-title">时区与语言一致性</span>
+              <span id="ai-snap-tz-badge" class="badge badge-neutral">待检测</span>
+            </div>
+            <p id="ai-snap-tz-detail" class="ai-snap-detail">待比对浏览器时区、首选语言与海外出口时区。</p>
+          </div>
+          <div class="ai-snap-tile">
+            <div class="ai-snap-tile-head">
+              <span class="ai-snap-title">Cloudflare 边缘观测</span>
+              <span id="ai-snap-edge-badge" class="badge badge-neutral">待检测</span>
+            </div>
+            <p id="ai-snap-edge-detail" class="ai-snap-detail">待探测 CF 边缘节点、TLS/HTTP 与 ASN 信息。</p>
+          </div>
+        </div>
+      </article>
+
       <div class="filter-bar" style="align-items:center">
         <div id="category-pills" class="pill-group" role="tablist" aria-label="AI 分类筛选"></div>
         <div class="nav-controls" style="margin-left:auto">
@@ -757,7 +769,7 @@
       <article class="card tool-card">
         <div class="card-head">
           <span class="card-label">NAT 类型检测（双阶段：共享 Socket + 5 节点独立可达性校验）</span>
-          <span class="badge badge-info">防 RFC 8445 去重误报</span>
+          <span class="badge badge-info">多节点交叉校验</span>
         </div>
         <div id="nat-result" class="tool-result">
           <div class="empty-state">待点击右上角「一键开始游戏与 NAT 全量检测」启动探测（默认不自动发起 WebRTC）。</div>
@@ -776,11 +788,8 @@
         <div id="cgnat-heuristic-box" class="insights-list" style="margin-bottom:14px">
           <div class="muted-text" style="margin:0">请先运行上方一键检测获取启发式分析，或在下方选择任意已探测 IPv4 / 输入路由器 WAN 口 IP 进行比对。</div>
         </div>
+        <div class="cgnat-selector-label">点击选择已探测到的 IPv4 作为对照目标（点击后自动诊断所属地址段）：</div>
         <div class="cgnat-ip-chips" id="cgnat-ip-chips"></div>
-        <div class="tool-input-row">
-          <select id="cgnat-ref-ip-select" class="tool-input mono" aria-label="选择已探测的 IPv4 地址"></select>
-          <button id="cgnat-inspect-selected-btn" class="btn btn-ghost btn-sm" type="button">诊断此 IP</button>
-        </div>
         <div class="tool-input-row">
           <input id="cgnat-wan-input" class="tool-input mono" type="text" placeholder="可选：输入路由器 WAN 口 IPv4（如 100.64.12.34 或 192.168.1.2）做 100% 确诊..." />
           <button id="cgnat-compare-btn" class="btn btn-primary btn-sm" type="button">本地比对</button>
@@ -908,6 +917,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261231a"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261231b"></script>
 </body>
 </html>

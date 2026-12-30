@@ -1,4 +1,4 @@
-import { escapeHtml } from "./config.js?v=20261231a";
+import { escapeHtml } from "./config.js?v=20261231b";
 
 // 5 distinct-IP public STUN servers verified reachable via UDP
 const STUN_SERVERS = [
@@ -194,7 +194,7 @@ function renderNatVerdict(res) {
     : res.portPreserved
       ? "检测到端口保留（Mapped Port = Local Port）"
       : res.kind === "cone"
-        ? `共 ${res.independentOk}/${STUN_SERVERS.length} 个不同 IP 的 STUN 节点正常响应，共享单 Socket 映射端口完全一致（浏览器按 RFC 8445 自动去重为 1 个端口）`
+        ? "多节点映射端口完全一致（与目标地址无关）"
         : "暂无法判定";
 
   box.innerHTML = `
@@ -272,14 +272,12 @@ function collectCombinedIpv4Options() {
 }
 
 export function refreshCgnatDetectedIps() {
-  const selectEl = document.getElementById("cgnat-ref-ip-select");
   const chipsEl = document.getElementById("cgnat-ip-chips");
-  if (!selectEl || !chipsEl) return;
+  if (!chipsEl) return;
 
   const options = collectCombinedIpv4Options();
   if (!options.length) {
-    selectEl.innerHTML = `<option value="">暂未探测到 IPv4（请先点击上方一键检测或去基础检测页检测）</option>`;
-    chipsEl.innerHTML = `<span class="muted-text" style="font-size:0.8rem">暂无已探测 IPv4 地址。</span>`;
+    chipsEl.innerHTML = `<span class="muted-text" style="font-size:0.84rem">暂无已探测 IPv4 地址（请先点击右上角一键检测，或前往「基础网络检测」手动探测）。</span>`;
     return;
   }
 
@@ -287,29 +285,29 @@ export function refreshCgnatDetectedIps() {
     latestSelectedRefIp = options[0].ip;
   }
 
-  selectEl.innerHTML = options
-    .map(
-      (o) =>
-        `<option value="${escapeHtml(o.ip)}"${o.ip === latestSelectedRefIp ? " selected" : ""}>${escapeHtml(o.ip)} — ${escapeHtml(o.sources.join(" / "))}</option>`
-    )
-    .join("");
-
   chipsEl.innerHTML = options
-    .map(
-      (o) => `
-      <button type="button" class="cgnat-ip-chip${o.ip === latestSelectedRefIp ? " active" : ""}" data-select-ip="${escapeHtml(o.ip)}">
-        <code class="mono">${escapeHtml(o.ip)}</code>
-        <span>${escapeHtml(o.sources[0] || "已探测")}</span>
-      </button>`
-    )
+    .map((o) => {
+      const isActive = o.ip === latestSelectedRefIp;
+      return `
+      <button type="button" class="cgnat-ip-chip${isActive ? " active" : ""}" data-select-ip="${escapeHtml(o.ip)}" aria-pressed="${isActive ? "true" : "false"}">
+        <span class="cgnat-ip-check" aria-hidden="true">${isActive ? "✓" : ""}</span>
+        <span class="cgnat-ip-body">
+          <code class="mono">${escapeHtml(o.ip)}</code>
+          <span class="cgnat-ip-src">${escapeHtml(o.sources.join(" / "))}</span>
+        </span>
+      </button>`;
+    })
     .join("");
 
   chipsEl.querySelectorAll("[data-select-ip]").forEach((btn) => {
     btn.addEventListener("click", () => {
       latestSelectedRefIp = btn.dataset.selectIp || "";
-      selectEl.value = latestSelectedRefIp;
       chipsEl.querySelectorAll(".cgnat-ip-chip").forEach((c) => {
-        c.classList.toggle("active", c.dataset.selectIp === latestSelectedRefIp);
+        const active = c.dataset.selectIp === latestSelectedRefIp;
+        c.classList.toggle("active", active);
+        c.setAttribute("aria-pressed", active ? "true" : "false");
+        const check = c.querySelector(".cgnat-ip-check");
+        if (check) check.textContent = active ? "✓" : "";
       });
       inspectSelectedIpv4();
     });
@@ -317,12 +315,11 @@ export function refreshCgnatDetectedIps() {
 }
 
 function inspectSelectedIpv4() {
-  const selectEl = document.getElementById("cgnat-ref-ip-select");
   const out = document.getElementById("cgnat-compare-result");
   if (!out) return;
-  const ip = (selectEl?.value || latestSelectedRefIp || "").trim();
+  const ip = (latestSelectedRefIp || "").trim();
   if (!isIpv4(ip)) {
-    toastFn("请先选择一个已探测的 IPv4 地址");
+    toastFn("请先点击上方按钮选择一个已探测的 IPv4 地址");
     return;
   }
   latestSelectedRefIp = ip;
@@ -331,7 +328,7 @@ function inspectSelectedIpv4() {
   } else if (isPrivateRfc1918(ip)) {
     out.innerHTML = `<div class="insight-item insight-warn"><strong>选中 IP 属于局域网私有地址（RFC 1918）</strong><p><code>${escapeHtml(ip)}</code> 为内网地址，说明存在局域网或双层 NAT 转发。</p></div>`;
   } else {
-    out.innerHTML = `<div class="insight-item insight-ok"><strong>选中 IP 属于公网 IPv4 地址段</strong><p>已选定 <code>${escapeHtml(ip)}</code> 作为当前对照基准。若要 100% 确诊不是运营商共享公网出口（CGNAT），请在上方输入框填写路由器 WAN 口 IP 点击「本地比对」。</p></div>`;
+    out.innerHTML = `<div class="insight-item insight-ok"><strong>选中 IP 属于公网 IPv4 地址段</strong><p>已选定 <code>${escapeHtml(ip)}</code> 作为当前对照基准。若要 100% 确诊不是运营商共享公网出口（CGNAT），请在下方输入框填写路由器 WAN 口 IP 点击「本地比对」。</p></div>`;
   }
 }
 
@@ -363,7 +360,6 @@ function renderCgnatHeuristics(res) {
 
 function runWanIpComparison() {
   const input = document.getElementById("cgnat-wan-input");
-  const selectEl = document.getElementById("cgnat-ref-ip-select");
   const out = document.getElementById("cgnat-compare-result");
   if (!input || !out) return;
   const wanIp = input.value.trim();
@@ -372,7 +368,7 @@ function runWanIpComparison() {
     return;
   }
 
-  const refPublic = (selectEl?.value || latestSelectedRefIp || "").trim();
+  const refPublic = (latestSelectedRefIp || "").trim();
   let cls = "info";
   let title = "";
   let desc = "";
@@ -392,7 +388,7 @@ function runWanIpComparison() {
   } else if (refPublic && wanIp !== refPublic) {
     cls = "warn";
     title = "公网 IPv4 与所选出口不一致";
-    desc = `路由器 WAN 口为公网地址 ${wanIp}，而你选中的对照出口为 ${refPublic}。通常说明该出口走了代理/VPN、旁路由或多拨分流（可切换上方下拉框中的境内直连 IP 再比对）。`;
+    desc = `路由器 WAN 口为公网地址 ${wanIp}，而你选中的对照出口为 ${refPublic}。通常说明该出口走了代理/VPN、旁路由或多拨分流（可切换上方按钮中的境内直连 IP 再比对）。`;
   } else {
     cls = "info";
     title = "WAN 口为公网 IPv4 段（建议先执行检测获取对照 IP）";
@@ -641,7 +637,7 @@ export async function runNatAndCgnatCheck() {
     kind = "cone";
     badge = "Cone NAT（NAT1–3）";
     title = "锥形映射 NAT（Web 端保守计为 NAT1–NAT3）";
-    summary = `${okNodes.length}/${STUN_SERVERS.length} 个不同 IP 的 STUN 节点均正常响应，共享单 Socket 下映射端口一致（:${uniquePorts[0] || okNodes[0].port}），因浏览器按 RFC 8445 对相同候选去重，之前单连接方式会误显示为仅 1 个节点响应。`;
+    summary = `共 ${okNodes.length}/${STUN_SERVERS.length} 个不同 IP 的 STUN 节点正常响应，共享单 Socket 映射端口一致（:${uniquePorts[0] || okNodes[0].port}），映射行为与目标地址无关，对主流游戏联机、语音与 P2P 较为友好。`;
   } else if (shared.srflxCount >= 2 && uniquePorts.length === 1) {
     kind = "cone";
     badge = "Cone NAT（NAT1–3）";
@@ -846,14 +842,6 @@ export function initGamingNatPage(getAllDetectedIpv4s, onToast) {
 
   document.getElementById("start-gaming-all-btn")?.addEventListener("click", runGamingPageAll);
 
-  document.getElementById("cgnat-ref-ip-select")?.addEventListener("change", (e) => {
-    latestSelectedRefIp = e.currentTarget.value || "";
-    document.querySelectorAll("#cgnat-ip-chips .cgnat-ip-chip").forEach((c) => {
-      c.classList.toggle("active", c.dataset.selectIp === latestSelectedRefIp);
-    });
-  });
-
-  document.getElementById("cgnat-inspect-selected-btn")?.addEventListener("click", inspectSelectedIpv4);
   document.getElementById("cgnat-compare-btn")?.addEventListener("click", runWanIpComparison);
   document.getElementById("cgnat-wan-input")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") runWanIpComparison();

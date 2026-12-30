@@ -2767,57 +2767,73 @@ body.mask-cn-info [data-privacy~="cn"] {
   font-size: 0.85rem;
 }
 
-/* ASN & CIDR */
-.asn-prefix-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.asn-prefix-chip {
-  font-size: 0.78rem;
-  padding: 3px 8px;
-}
-
-.asn-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 12px;
-  font-size: 0.8rem;
-}
-
-.cidr-grid {
+/* AI Environment Snapshot Grid */
+.ai-snap-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-.cidr-textarea {
-  width: 100%;
-  min-height: 190px;
-  padding: 12px;
+.ai-snap-tile {
+  padding: 12px 14px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-subtle);
-  color: var(--text-strong);
-  font-size: 0.82rem;
-  line-height: 1.5;
-  resize: vertical;
-  outline: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
-.cidr-textarea:focus {
-  border-color: var(--accent);
+.ai-snap-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-snap-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.ai-snap-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+
+.ai-snap-row code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  padding: 0;
+  color: var(--text-strong);
+  font-size: 0.81rem;
+}
+
+.ai-snap-detail {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.ai-snap-detail code {
+  font-size: 0.78rem;
+  padding: 1px 5px;
 }
 
 @media (max-width: 960px) {
   .fp-groups,
   .iq-summary-grid,
-  .cidr-grid {
-    grid-template-columns: 1fr;
+  .ai-snap-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2826,7 +2842,8 @@ body.mask-cn-info [data-privacy~="cn"] {
     grid-template-columns: 1fr;
     gap: 2px;
   }
-  .iq-scenarios {
+  .iq-scenarios,
+  .ai-snap-grid {
     grid-template-columns: 1fr;
   }
   .hm-grid {
@@ -2913,47 +2930,91 @@ body.mask-cn-info [data-privacy~="cn"] {
   gap: 16px;
 }
 
+.cgnat-selector-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  margin-bottom: 10px;
+}
+
 .cgnat-ip-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
 .cgnat-ip-chip {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-strong);
   background: var(--bg-subtle);
   color: var(--text);
-  font-size: 0.78rem;
+  text-align: left;
   cursor: pointer;
-  transition: border-color var(--transition), background-color var(--transition);
+  transition: border-color var(--transition), background-color var(--transition), transform 0.12s ease, box-shadow var(--transition);
 }
 
 .cgnat-ip-chip:hover {
-  border-color: var(--border-strong);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: translateY(-1px);
 }
 
 .cgnat-ip-chip.active {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--text-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.cgnat-ip-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+  background: transparent;
+}
+
+.cgnat-ip-chip.active .cgnat-ip-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.cgnat-ip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .cgnat-ip-chip code {
   background: transparent;
   padding: 0;
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--text-strong);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
-.cgnat-ip-chip span {
+.cgnat-ip-chip.active code {
+  color: var(--accent);
+}
+
+.cgnat-ip-src {
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  line-height: 1.3;
 }
 
 .game-ping-list {

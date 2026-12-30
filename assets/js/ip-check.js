@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231a";
-import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231a";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231b";
+import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231b";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -804,6 +804,7 @@ export function initDeviceBrowserInfo() {
   if (!hasRunIpDiagnostics) {
     setText("env-tz-match", "待手动检测");
   }
+  renderAiEnvSnapshot();
 }
 
 async function probeWebRTC() {
@@ -1140,6 +1141,7 @@ async function runSameOriginEdgeCheck(currentRunId) {
     if (document.getElementById("dev-fp-body")) {
       renderDetailedFingerprint(document.getElementById("dev-fp-body"), latestEdgeInfo);
     }
+    renderAiEnvSnapshot();
     renderCrossInsights();
     window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
   } catch {
@@ -1154,6 +1156,7 @@ async function runSameOriginEdgeCheck(currentRunId) {
         <div><dt>TLS / HTTP</dt><dd class="mono">--</dd></div>
       </dl>
     `;
+    renderAiEnvSnapshot();
   }
 }
 
@@ -1752,10 +1755,12 @@ export async function runDnsLeakCheck(geoCache = new Map()) {
 
   const rawResolvers = Array.from(resolverMap.values());
   if (rawResolvers.length === 0) {
+    latestDnsLeakStatus = "error";
     setBadge("dns-leak-badge", "接口超时", "neutral");
     summaryEl.textContent = "DNS 泄露探测接口暂时不可达，请稍后点击「重新检测」。";
     listEl.innerHTML = `<div class="muted-text" style="margin:0">未能获取到 DNS 解析出口节点。</div>`;
     renderIpGeoTerminalSummary();
+    renderAiEnvSnapshot();
     return;
   }
 
@@ -1821,6 +1826,7 @@ export async function runDnsLeakCheck(geoCache = new Map()) {
     .join("");
 
   renderIpGeoTerminalSummary();
+  renderAiEnvSnapshot();
   renderCrossInsights();
 }
 
@@ -1850,7 +1856,9 @@ export async function runIpDiagnostics() {
   latestCnState = { v4: null, v6: null };
   latestWebRtcPublic = [];
   latestDnsResolvers = [];
+  latestDnsLeakStatus = "loading";
   renderIpGeoTerminalSummary();
+  renderAiEnvSnapshot({ loading: true });
   const webrtcEl = document.getElementById("env-webrtc-list");
   if (webrtcEl) webrtcEl.innerHTML = `<div class="muted-text" style="margin:0">正在收集 ICE 候选地址...</div>`;
 
@@ -2004,6 +2012,7 @@ export async function runIpDiagnostics() {
   latestAssessment = assessment;
   latestEnvSummary = { tzMatch, ipTz, webrtcLeak };
   renderScoreGauge(assessment.score, assessment.summary, assessment.chips, assessment.unlockBadges);
+  renderAiEnvSnapshot();
 
   await runSameOriginEdgeCheck(currentRunId);
   if (currentRunId !== ipRunId) return;
@@ -2044,11 +2053,192 @@ export function getAllDetectedIpv4s() {
   if (latestEdgeInfo?.ip) {
     add(latestEdgeInfo.ip, "Cloudflare 边缘");
   }
-  for (const r of latestDnsResolvers) {
-    if (r?.ip) add(r.ip, "DNS 解析出口");
-  }
 
   return Array.from(map.entries()).map(([ip, sources]) => ({ ip, sources }));
+}
+
+function renderAiEnvSnapshot({ loading = false } = {}) {
+  const card = document.getElementById("card-ai-env-snapshot");
+  if (!card) return;
+
+  const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "未知";
+  const langs =
+    Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages.slice(0, 3).join(", ")
+      : navigator.language || "未知";
+
+  const dnsDetailEl = document.getElementById("ai-snap-dns-detail");
+  const webrtcDetailEl = document.getElementById("ai-snap-webrtc-detail");
+  const tzDetailEl = document.getElementById("ai-snap-tz-detail");
+  const edgeDetailEl = document.getElementById("ai-snap-edge-detail");
+
+  if (!hasRunIpDiagnostics) {
+    setBadge("ai-snap-badge", "待检测", "neutral");
+    setBadge("ai-snap-overseas-badge", "待检测", "neutral");
+    setBadge("ai-snap-cn-badge", "待检测", "neutral");
+    setBadge("ai-snap-dns-badge", "待检测", "neutral");
+    setBadge("ai-snap-webrtc-badge", "待检测", "neutral");
+    setBadge("ai-snap-tz-badge", "本地已读", "neutral");
+    setBadge("ai-snap-edge-badge", "待检测", "neutral");
+    setText("ai-snap-overseas-v4", "待手动检测");
+    setText("ai-snap-overseas-v6", "待手动检测");
+    setText("ai-snap-cn-v4", "待手动检测");
+    setText("ai-snap-cn-v6", "待手动检测");
+    if (dnsDetailEl) dnsDetailEl.textContent = "点击上方检测后，比对 DNS 解析出口与主力出口是否一致。";
+    if (webrtcDetailEl) webrtcDetailEl.textContent = "待手动检测是否暴露额外公网地址。";
+    if (tzDetailEl) tzDetailEl.textContent = `本地时区：${browserTz} · 语言：${langs}（点击检测后比对出口时区）`;
+    if (edgeDetailEl) edgeDetailEl.textContent = "待探测 CF 边缘节点、TLS/HTTP 与 ASN 信息。";
+    return;
+  }
+
+  if (loading) {
+    setBadge("ai-snap-badge", "检测中", "neutral");
+    setBadge("ai-snap-overseas-badge", "探测中", "neutral");
+    setBadge("ai-snap-cn-badge", "探测中", "neutral");
+    setBadge("ai-snap-dns-badge", "探测中", "neutral");
+    setBadge("ai-snap-webrtc-badge", "探测中", "neutral");
+    setBadge("ai-snap-tz-badge", "比对中", "neutral");
+    setBadge("ai-snap-edge-badge", "探测中", "neutral");
+    setText("ai-snap-overseas-v4", "正在检测...");
+    setText("ai-snap-overseas-v6", "正在检测...");
+    setText("ai-snap-cn-v4", "正在探测...");
+    setText("ai-snap-cn-v6", "正在探测...");
+    if (dnsDetailEl) dnsDetailEl.textContent = "正在通过随机子域名探测 DNS 解析出口...";
+    if (webrtcDetailEl) webrtcDetailEl.textContent = "正在收集 ICE 候选地址...";
+    if (tzDetailEl) tzDetailEl.textContent = `本地时区：${browserTz} · 语言：${langs}`;
+    if (edgeDetailEl) edgeDetailEl.textContent = "正在请求 Cloudflare 边缘观测接口...";
+    return;
+  }
+
+  const v4 = latestExitState.v4;
+  const v6 = latestExitState.v6;
+  const cnV4 = latestCnState.v4;
+  const cnV6 = latestCnState.v6;
+
+  // 1. Overseas dual-stack
+  const v4Restricted = v4?.cc ? RESTRICTED_COUNTRIES.has(v4.cc) : true;
+  const v6Mismatch = Boolean(v4 && v6 && v4.cc && v6.cc && v4.cc !== v6.cc);
+  setText(
+    "ai-snap-overseas-v4",
+    v4?.ip ? `${v4.ip} (${translateCountryCodeToZh(v4.cc)})` : "未检测到 IPv4"
+  );
+  setText(
+    "ai-snap-overseas-v6",
+    v6?.ip ? `${v6.ip} (${translateCountryCodeToZh(v6.cc)})` : "未开启 / 无 IPv6"
+  );
+  if (!v4) {
+    setBadge("ai-snap-overseas-badge", "不可达", "bad");
+  } else if (v4Restricted) {
+    setBadge("ai-snap-overseas-badge", `受限 (${v4.cc})`, "bad");
+  } else if (v6Mismatch) {
+    setBadge("ai-snap-overseas-badge", "双栈地区不同", "warn");
+  } else {
+    setBadge("ai-snap-overseas-badge", `${v4.cc} · 合规`, "ok");
+  }
+
+  // 2. China direct dual-stack
+  setText(
+    "ai-snap-cn-v4",
+    cnV4?.ip ? `${cnV4.ip} (${cnV4.geoSummary || cnV4.location || "境内"})` : "超时 / 全局代理"
+  );
+  setText(
+    "ai-snap-cn-v6",
+    cnV6?.ip ? `${cnV6.ip} (${cnV6.geoSummary || cnV6.location || "境内"})` : "未开启 / 超时"
+  );
+  const splitV4 = Boolean(cnV4 && v4 && cnV4.ip !== v4.ip);
+  const splitV6 = Boolean(cnV6 && v6 && cnV6.ip !== v6.ip);
+  if (!cnV4 && !cnV6) {
+    setBadge("ai-snap-cn-badge", "超时", "neutral");
+  } else if (splitV4 || splitV6) {
+    setBadge("ai-snap-cn-badge", "已分流", "ok");
+  } else {
+    setBadge("ai-snap-cn-badge", "同出口", "info");
+  }
+
+  // 3. DNS Leak
+  if (latestDnsLeakStatus === "loading") {
+    setBadge("ai-snap-dns-badge", "探测中", "neutral");
+    if (dnsDetailEl) dnsDetailEl.textContent = "正在通过随机子域名探测 DNS 解析出口...";
+  } else if (latestDnsLeakStatus === "leak") {
+    setBadge("ai-snap-dns-badge", "疑似泄露", "warn");
+    const sample = latestDnsResolvers.slice(0, 2).map((r) => `<code class="mono" data-privacy="${r.cc === "CN" ? "ip cn" : "ip"}">${escapeHtml(r.ip)}</code>`).join(" / ");
+    if (dnsDetailEl) dnsDetailEl.innerHTML = `检测到 ${latestDnsResolvers.length} 个 DNS 节点（含境内）：${sample || "--"}`;
+  } else if (latestDnsLeakStatus === "clean") {
+    setBadge("ai-snap-dns-badge", "无泄露", "ok");
+    const sample = latestDnsResolvers.slice(0, 2).map((r) => `<code class="mono" data-privacy="ip">${escapeHtml(r.ip)}</code>`).join(" / ");
+    if (dnsDetailEl) dnsDetailEl.innerHTML = `共 ${latestDnsResolvers.length} 个解析节点均位于海外/公共 DNS：${sample || "--"}`;
+  } else if (latestDnsLeakStatus === "direct") {
+    setBadge("ai-snap-dns-badge", "直连", "info");
+    if (dnsDetailEl) dnsDetailEl.textContent = `共探测到 ${latestDnsResolvers.length} 个 DNS 解析出口（境内直连或未知出口对照）。`;
+  } else {
+    setBadge("ai-snap-dns-badge", "超时", "neutral");
+    if (dnsDetailEl) dnsDetailEl.textContent = "DNS 泄露接口暂时不可达，可前往基础检测页重试。";
+  }
+
+  // 4. WebRTC
+  if (latestEnvSummary.webrtcLeak) {
+    setBadge("ai-snap-webrtc-badge", "有额外公网 IP", "warn");
+  } else {
+    setBadge("ai-snap-webrtc-badge", "正常", "ok");
+  }
+  if (webrtcDetailEl) {
+    if (latestWebRtcPublic.length) {
+      const chips = latestWebRtcPublic
+        .slice(0, 3)
+        .map(({ ip, geo }) => {
+          const isCn = geo?.cc === "CN";
+          const loc = geo?.cc ? translateCountryCodeToZh(geo.cc) : "";
+          return `<code class="mono" data-privacy="${isCn ? "ip cn" : "ip"}">${escapeHtml(ip)}</code>${loc ? `(${escapeHtml(loc)})` : ""}`;
+        })
+        .join("、");
+      webrtcDetailEl.innerHTML = `${latestEnvSummary.webrtcLeak ? "发现非主力公网候选：" : "公网候选与出口一致："}${chips}`;
+    } else {
+      webrtcDetailEl.textContent = "未暴露公网 WebRTC 候选地址（安全）。";
+    }
+  }
+
+  // 5. Timezone & Language
+  if (!latestEnvSummary.ipTz) {
+    setBadge("ai-snap-tz-badge", "缺少对照", "neutral");
+    if (tzDetailEl) tzDetailEl.textContent = `本地时区：${browserTz} · 语言：${langs}（未能获取出口时区）`;
+  } else if (latestEnvSummary.tzMatch) {
+    setBadge("ai-snap-tz-badge", "一致", "ok");
+    if (tzDetailEl) tzDetailEl.textContent = `浏览器与出口均为 ${browserTz} · 首选语言：${langs}`;
+  } else {
+    setBadge("ai-snap-tz-badge", "不一致", "warn");
+    if (tzDetailEl) tzDetailEl.textContent = `浏览器：${browserTz} ≠ 出口：${latestEnvSummary.ipTz} · 语言：${langs}`;
+  }
+
+  // 6. Cloudflare Edge
+  if (latestEdgeInfo && (latestEdgeInfo.colo || latestEdgeInfo.ip)) {
+    setBadge("ai-snap-edge-badge", latestEdgeInfo.colo ? `CF · ${latestEdgeInfo.colo}` : "已连接", "ok");
+    if (edgeDetailEl) {
+      const ipHtml = latestEdgeInfo.ip
+        ? `<code class="mono" data-privacy="ip">${escapeHtml(latestEdgeInfo.ip)}</code>`
+        : "--";
+      const proto = [latestEdgeInfo.tlsVersion, latestEdgeInfo.httpProtocol].filter(Boolean).join(" / ") || "--";
+      const asn = latestEdgeInfo.asn ? `AS${latestEdgeInfo.asn}` : "--";
+      edgeDetailEl.innerHTML = `观测 IP：${ipHtml} · ${escapeHtml(proto)} · ${escapeHtml(asn)}`;
+    }
+  } else {
+    setBadge("ai-snap-edge-badge", "不可用", "neutral");
+    if (edgeDetailEl) edgeDetailEl.textContent = "未连接到同域 Cloudflare Worker 边缘接口。";
+  }
+
+  // Overall snapshot badge
+  const warnCount =
+    (v4Restricted ? 1 : 0) +
+    (v6Mismatch ? 1 : 0) +
+    (latestDnsLeakStatus === "leak" ? 1 : 0) +
+    (latestEnvSummary.webrtcLeak ? 1 : 0) +
+    (latestEnvSummary.ipTz && !latestEnvSummary.tzMatch ? 1 : 0);
+  if (warnCount === 0) {
+    setBadge("ai-snap-badge", "关键项全部正常", "ok");
+  } else if (v4Restricted) {
+    setBadge("ai-snap-badge", `发现 ${warnCount} 项风险`, "bad");
+  } else {
+    setBadge("ai-snap-badge", `发现 ${warnCount} 项差异`, "warn");
+  }
 }
 
 function medianMs(nums) {
