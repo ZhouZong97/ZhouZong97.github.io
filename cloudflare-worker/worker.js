@@ -97,6 +97,7 @@ const COUNTRY_CODE_ZH = {
 };
 
 const RESTRICTED_CC = new Set(["CN", "HK", "MO", "RU", "BY", "KP", "IR", "SY", "CU"]);
+const STREAMING_BLOCKED_CC = new Set(["CN", "RU", "KP", "IR", "SY", "CU", "BY"]);
 
 function dedupeLocParts(parts) {
   const out = [];
@@ -885,7 +886,15 @@ function computeQualityScore(geo, extra, targetMask, cStats) {
         : isHosting || isProxy
           ? "可用（注意风控）"
           : "推荐",
-    streaming: isTor || isMalicious ? "易被封锁" : isHosting ? "可能仅自制剧" : "较友好",
+    streaming: isTor || isMalicious
+      ? "易被封锁"
+      : STREAMING_BLOCKED_CC.has(cc)
+        ? `不可用 / 地区受限 (${cc})`
+        : isHosting
+          ? "可能仅自制剧"
+          : cc === "HK" || cc === "MO"
+            ? "部分可用（TikTok 受限）"
+            : "较友好",
     captcha: risk >= 55 ? "高概率弹盾" : risk >= 25 ? "偶尔校验" : "顺畅通过",
     mail: isTor || isMalicious || isHosting ? "易进垃圾箱" : "较正常",
   };

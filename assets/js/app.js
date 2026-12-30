@@ -1,7 +1,7 @@
 import { initThemeController } from "./theme.js";
 import {
+  getAllDetectedIps,
   getIpGeoSummaryPlainText,
-  getLatestDetectedIps,
   initDeepLinkControls,
   initDeviceBrowserInfo,
   initFingerprintPanel,
@@ -10,24 +10,25 @@ import {
   runIpDiagnostics,
   runMultiSourceIpChecks,
   runV4V6SpeedComparison,
-} from "./ip-check.js?v=20261231c";
+} from "./ip-check.js?v=20261231d";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261231c";
-import { initAiNavigation } from "./nav.js?v=20261231c";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231c";
-import { activateToolTab, initToolsPage } from "./tools.js?v=20261231c";
-import { initGamingNatPage } from "./gaming-nat.js?v=20261231c";
+} from "./ai-status.js?v=20261231d";
+import { initAiNavigation } from "./nav.js?v=20261231d";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261231d";
+import { activateToolTab, initToolsPage, refreshIpQualityDetectedIps } from "./tools.js?v=20261231d";
+import { initGamingNatPage } from "./gaming-nat.js?v=20261231d";
 
 const DETECT_ROUTES = new Set(["ip", "tools", "ai", "gaming"]);
 
 const ROUTES = {
   ip: "AI Radar · 基础网络检测（IPv4/IPv6 双栈）",
-  tools: "AI Radar · 深度网络检测（环境画像 / IP 质量 / 域名 / DoH）",
-  ai: "AI Radar · AI 检测与网站导航",
+  tools: "AI Radar · 深度网络检测（速度对比 / 浏览器画像 / IP 质量 / 域名 / DoH）",
+  ai: "AI Radar · AI 环境检测与风控诊断",
+  nav: "AI Radar · AI 网站导航",
   gaming: "AI Radar · 游戏延迟与 NAT 检测",
   status: "AI Radar · 状态监测与测速",
   tutorials: "AI Radar · 实用小教程与网站说明",
@@ -102,7 +103,6 @@ function parseRouteFromHash() {
   const cleaned = (window.location.hash || "").replace(/^#\/?/, "").trim();
   const [rawRoute = "", subId = ""] = cleaned.split("/");
   const route = rawRoute.toLowerCase();
-  if (route === "nav") return { route: "ai", subId: "" };
   return {
     route: Object.prototype.hasOwnProperty.call(ROUTES, route) ? route : "ip",
     subId: decodeURIComponent(subId),
@@ -141,8 +141,9 @@ function activateRoute(route, updateHash = false, subId = "") {
   if (validRoute === "tutorials" && subId) {
     selectTutorialById(subId, { syncHash: false });
   }
-  if (validRoute === "tools" && subId) {
-    activateToolTab(subId, { syncHash: false });
+  if (validRoute === "tools") {
+    refreshIpQualityDetectedIps();
+    if (subId) activateToolTab(subId, { syncHash: false });
   }
 
   const targetHash =
@@ -227,7 +228,11 @@ function bootstrap() {
   initDeviceBrowserInfo();
   initFingerprintPanel();
   initDeepLinkControls();
-  initToolsPage(copyText, showToast, getLatestDetectedIps);
+  initToolsPage(copyText, showToast, getAllDetectedIps, () => {
+    runIpDiagnostics();
+    showToast("已开始检测本机全部 IP 信息");
+  });
+  window.addEventListener("ai-radar:ips-updated", () => refreshIpQualityDetectedIps());
   initGamingNatPage(showToast);
   initStatusRangeSwitcher();
   initProbeRegionSwitcher();

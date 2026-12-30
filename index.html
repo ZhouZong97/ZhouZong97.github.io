@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261231c" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261231d" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -67,6 +67,7 @@
           </div>
         </div>
         <a href="#/status" data-route="status">状态监测与测速</a>
+        <a href="#/nav" data-route="nav">AI 导航</a>
         <a href="#/tutorials" data-route="tutorials">实用教程</a>
         <a href="#/cli" data-route="cli">终端脚本</a>
       </nav>
@@ -385,44 +386,19 @@
         <div>
           <span class="section-eyebrow">02 // DEEP NETWORK &amp; SECURITY DIAGNOSTICS</span>
           <h1>深度网络检测</h1>
-          <p class="page-desc">收纳进阶细节与专业排查工具：边缘风控、综合发现、v4/v6 速度对比、40+ 项浏览器画像、任意 IP 质量与 <code>/24</code> 热力图、域名与 HTTPS 安全体检及 DoH 测速。</p>
+          <p class="page-desc">收纳进阶细节与专业排查工具：v4/v6 速度对比、40+ 项浏览器画像、任意 IP 质量与 <code>/24</code> 热力图、域名与 HTTPS 安全体检及 DoH 测速。</p>
         </div>
       </div>
 
       <div class="tool-tabs" role="tablist" aria-label="深度网络检测分类">
-        <button type="button" class="filter-pill active" data-tool-tab="env-deep">环境深度与风控</button>
+        <button type="button" class="filter-pill active" data-tool-tab="env-deep">环境深度与画像</button>
         <button type="button" class="filter-pill" data-tool-tab="ip-quality">IP 质量与 C 段</button>
         <button type="button" class="filter-pill" data-tool-tab="dig">域名与 HTTPS 体检</button>
         <button type="button" class="filter-pill" data-tool-tab="dns">DoH DNS 测速</button>
       </div>
 
-      <!-- Tool 0: Deep Environment & Risk Details -->
+      <!-- Tool 0: Deep Environment & Fingerprint Details -->
       <div class="tool-panel active" data-tool-panel="env-deep">
-        <article class="card" id="worker-deep-card">
-          <div class="card-head">
-            <span class="card-label">边缘安全与深度风控检测</span>
-            <span id="cf-status-badge" class="badge badge-neutral">待检测</span>
-          </div>
-          <div id="cf-deep-body" class="cf-deep-body">
-            <dl class="kv-list" style="width:100%">
-              <div><dt>边缘节点 / Colo</dt><dd class="mono">--</dd></div>
-              <div><dt>边缘观测 IP</dt><dd class="mono" data-privacy="ip">待手动检测</dd></div>
-              <div><dt>ASN / 组织</dt><dd class="mono">--</dd></div>
-              <div><dt>TLS / HTTP</dt><dd class="mono">--</dd></div>
-            </dl>
-          </div>
-        </article>
-
-        <article class="card insights-card" id="card-insights">
-          <div class="card-head">
-            <span class="card-label">综合发现（跨项交叉诊断）</span>
-            <span id="insights-badge" class="badge badge-neutral">待检测</span>
-          </div>
-          <div id="insights-list" class="insights-list">
-            <div class="muted-text" style="margin:0">完成「基础网络检测」中的手动 IP 检测后，此处将交叉比对双栈出口、IP 类型、时区、DNS 泄露、WebRTC 与 IPv4/IPv6 速度差，自动汇总风险结论。</div>
-          </div>
-        </article>
-
         <article class="card v4v6-speed-card" id="card-v4v6-speed">
           <div class="card-head">
             <span class="card-label">IPv4 vs IPv6 双栈速度对比</span>
@@ -497,15 +473,14 @@
       <div class="tool-panel" data-tool-panel="ip-quality">
         <article class="card tool-card">
           <div class="card-head">
-            <span class="card-label">任意 IP 质量与 <code>/24</code> C 段画像（6 大免费公开黑名单 + 可选风控密钥）</span>
+            <span class="card-label">任意 IP 质量与 <code>/24</code> C 段画像</span>
             <span class="badge badge-info">KV 每日同步</span>
           </div>
           <div class="tool-input-row">
             <input id="iq-input" class="tool-input mono" type="text" placeholder="输入 IPv4 / IPv6 地址（如 1.1.1.1 或 223.5.5.5）..." />
             <button id="iq-query-btn" class="btn btn-primary btn-sm" type="button">查询质量</button>
-            <button id="iq-fill-v4" class="btn btn-ghost btn-sm" type="button">填入当前 IPv4</button>
-            <button id="iq-fill-v6" class="btn btn-ghost btn-sm" type="button">填入当前 IPv6</button>
           </div>
+          <div id="iq-detected-ips" class="iq-detected-ips"></div>
           <div id="iq-result" class="tool-result">
             <div class="empty-state">输入任意 IP 地址开始查询（不会自动获取你的本机 IP）。</div>
           </div>
@@ -640,13 +615,46 @@
       </div>
     </section>
 
-    <!-- Page 3: AI Detection (AI Environment Score + AI Navigation) -->
+    <!-- Page: Standalone AI Website Directory -->
+    <section class="page-view" data-page="nav">
+      <div class="page-head">
+        <div>
+          <span class="section-eyebrow">03 // AI DIRECTORY</span>
+          <h1>AI 网站导航</h1>
+          <p class="page-desc">精选 28 个常用 AI 网站与开发工具，支持按分类、关键词与「国内直连 / 需海外网络」快速筛选。</p>
+        </div>
+      </div>
+
+      <div class="filter-bar" style="align-items:center">
+        <div id="category-pills" class="pill-group" role="tablist" aria-label="AI 分类筛选"></div>
+        <div class="nav-controls" style="margin-left:auto">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5" stroke-linecap="round"></path>
+            </svg>
+            <input id="nav-search-input" type="search" placeholder="搜索 AI 名称、能力或标签（如 Claude / 生图 / API）..." />
+          </div>
+        </div>
+      </div>
+      <div class="filter-bar" style="margin-top:-6px">
+        <div id="access-pills" class="pill-group" role="tablist" aria-label="网络访问方式筛选">
+          <button type="button" class="filter-pill active" data-access="all">全部网络</button>
+          <button type="button" class="filter-pill" data-access="direct">国内直连</button>
+          <button type="button" class="filter-pill" data-access="proxy">需海外网络</button>
+        </div>
+      </div>
+
+      <div id="ai-nav-grid" class="nav-grid"></div>
+    </section>
+
+    <!-- Page 3: AI Detection (Score + Key Env Snapshot + Edge Risk + Cross Insights) -->
     <section class="page-view" data-page="ai">
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">03 // AI READINESS &amp; DIRECTORY</span>
-          <h1>AI 检测与网站导航</h1>
-          <p class="page-desc">集中展示 AI 环境可用度评分与 28 个常用 AI 网站入口（命令行解锁与测速脚本已独立放至顶部「终端脚本」）。</p>
+          <span class="section-eyebrow">03 // AI READINESS &amp; RISK DIAGNOSTICS</span>
+          <h1>AI 环境检测与风控诊断</h1>
+          <p class="page-desc">集中展示 AI 环境可用度评分、境内外双栈与 DNS / WebRTC / 时区速览、边缘安全风控与跨项综合发现。</p>
         </div>
         <div class="section-tools">
           <button id="ai-start-ip-check-btn" class="btn btn-primary btn-sm" type="button">开始 / 刷新 AI 环境检测</button>
@@ -711,7 +719,9 @@
               <span class="ai-snap-title">WebRTC 探测</span>
               <span id="ai-snap-webrtc-badge" class="badge badge-neutral">待检测</span>
             </div>
-            <p id="ai-snap-webrtc-detail" class="ai-snap-detail">待手动检测是否暴露额外公网地址。</p>
+            <div class="ai-snap-kv-line"><span class="ai-snap-key">状态</span><span id="ai-snap-webrtc-state" class="ai-snap-val">待手动检测</span></div>
+            <div class="ai-snap-kv-line"><span class="ai-snap-key">地址</span><span id="ai-snap-webrtc-addrs" class="ai-snap-val">--</span></div>
+            <div class="ai-snap-kv-line"><span class="ai-snap-key">影响</span><span id="ai-snap-webrtc-impact" class="ai-snap-val">待评估对境外 AI 的暴露风险</span></div>
           </div>
           <div class="ai-snap-tile">
             <div class="ai-snap-tile-head">
@@ -731,27 +741,30 @@
         </div>
       </article>
 
-      <div class="filter-bar" style="align-items:center">
-        <div id="category-pills" class="pill-group" role="tablist" aria-label="AI 分类筛选"></div>
-        <div class="nav-controls" style="margin-left:auto">
-          <div class="search-box">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="7"></circle>
-              <path d="m20 20-3.5-3.5" stroke-linecap="round"></path>
-            </svg>
-            <input id="nav-search-input" type="search" placeholder="搜索 AI 名称、能力或标签（如 Claude / 生图 / API）..." />
-          </div>
+      <article class="card" id="worker-deep-card" style="margin-bottom:18px">
+        <div class="card-head">
+          <span class="card-label">边缘安全与深度风控检测</span>
+          <span id="cf-status-badge" class="badge badge-neutral">待检测</span>
         </div>
-      </div>
-      <div class="filter-bar" style="margin-top:-6px">
-        <div id="access-pills" class="pill-group" role="tablist" aria-label="网络访问方式筛选">
-          <button type="button" class="filter-pill active" data-access="all">全部网络</button>
-          <button type="button" class="filter-pill" data-access="direct">国内直连</button>
-          <button type="button" class="filter-pill" data-access="proxy">需海外网络</button>
+        <div id="cf-deep-body" class="cf-deep-body">
+          <dl class="kv-list" style="width:100%">
+            <div><dt>边缘节点 / Colo</dt><dd class="mono">--</dd></div>
+            <div><dt>边缘观测 IP</dt><dd class="mono" data-privacy="ip">待手动检测</dd></div>
+            <div><dt>ASN / 组织</dt><dd class="mono">--</dd></div>
+            <div><dt>TLS / HTTP</dt><dd class="mono">--</dd></div>
+          </dl>
         </div>
-      </div>
+      </article>
 
-      <div id="ai-nav-grid" class="nav-grid"></div>
+      <article class="card insights-card" id="card-insights">
+        <div class="card-head">
+          <span class="card-label">综合发现（跨项交叉诊断）</span>
+          <span id="insights-badge" class="badge badge-neutral">待检测</span>
+        </div>
+        <div id="insights-list" class="insights-list">
+          <div class="muted-text" style="margin:0">完成「AI 检测」或「基础网络检测」中的手动 IP 检测后，此处将交叉比对双栈出口、IP 类型、时区、DNS 泄露、WebRTC 与 IPv4/IPv6 速度差，自动汇总风险结论。</div>
+        </div>
+      </article>
     </section>
 
     <!-- Page 4: Gaming & NAT Diagnostics (Single Trigger + Detected IP Selector + CN/Global Split) -->
@@ -901,6 +914,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261231c"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261231d"></script>
 </body>
 </html>

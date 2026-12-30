@@ -2691,9 +2691,60 @@ body.mask-cn-info [data-privacy~="cn"] {
 
 .hm-grid {
   display: grid;
-  grid-template-columns: repeat(16, minmax(0, 1fr));
-  gap: 3px;
-  max-width: 560px;
+  grid-template-columns: repeat(32, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.iq-detected-ips {
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.iq-detected-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.iq-detected-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.iq-ip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.iq-ip-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.iq-ip-chip-src {
+  color: var(--text-muted);
+  font-size: 0.73rem;
+}
+
+.iq-ip-chip code {
+  background: transparent;
+  padding: 0;
+  color: var(--text-strong);
+  font-weight: 600;
+  font-size: 0.78rem;
 }
 
 .hm-cell {
@@ -2854,6 +2905,7 @@ body.mask-cn-info [data-privacy~="cn"] {
     grid-template-columns: 1fr;
   }
   .hm-grid {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
     gap: 2px;
   }
 }

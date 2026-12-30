@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231c";
-import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231c";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231d";
+import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231d";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -1172,6 +1172,7 @@ async function runSameOriginEdgeCheck(currentRunId) {
     }
     renderAiEnvSnapshot();
     renderCrossInsights();
+    window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
   } catch {
     if (currentRunId !== ipRunId) return;
     latestEdgeInfo = null;
@@ -1686,6 +1687,7 @@ function renderMultiSourceList() {
 
   renderIpGeoTerminalSummary();
   syncV4V6FromMultiSource();
+  window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
 }
 
 export async function refreshSingleIpSource(key, geoCache = new Map()) {
@@ -2045,6 +2047,7 @@ export async function runIpDiagnostics() {
   await runSameOriginEdgeCheck(currentRunId);
   if (currentRunId !== ipRunId) return;
   await renderCrossInsights();
+  window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
 }
 
 /* ---------------- Cross Insights & v4 vs v6 Speed ---------------- */
@@ -2054,6 +2057,59 @@ export function getLatestDetectedIps() {
     v4: latestExitState.v4?.ip || "",
     v6: latestExitState.v6?.ip || "",
   };
+}
+
+export function getAllDetectedIps() {
+  const map = new Map();
+  const add = (ip, label, region = "other", isCnHint = false) => {
+    const clean = String(ip || "").trim();
+    if (!clean || !isValidIpLiteral(clean) || isUnspecifiedIp(clean)) return;
+    const family = clean.includes(":") ? "v6" : "v4";
+    if (!map.has(clean)) {
+      map.set(clean, { ip: clean, family, region, isCn: Boolean(isCnHint), sources: [] });
+    }
+    const item = map.get(clean);
+    if (isCnHint) item.isCn = true;
+    if (item.region === "other" && region !== "other") item.region = region;
+    if (label && !item.sources.includes(label)) item.sources.push(label);
+  };
+
+  if (latestExitState.v4?.ip) {
+    const isCn = latestExitState.v4.cc === "CN";
+    add(latestExitState.v4.ip, "境外主力", isCn ? "cn" : "overseas", isCn);
+  }
+  if (latestExitState.v6?.ip) {
+    const isCn = latestExitState.v6.cc === "CN";
+    add(latestExitState.v6.ip, "境外双栈", isCn ? "cn" : "overseas", isCn);
+  }
+  if (latestCnState.v4?.ip) {
+    add(latestCnState.v4.ip, "境内直连", "cn", true);
+  }
+  if (latestCnState.v6?.ip) {
+    add(latestCnState.v6.ip, "境内直连", "cn", true);
+  }
+  for (const src of MULTI_IP_SOURCES) {
+    const entry = multiSourceState.get(src.key);
+    if (entry?.v4?.status === "ok" && entry.v4.ip) {
+      const isCn = entry.v4.cc === "CN" || Boolean(src.isDomestic && !entry.v4.cc);
+      add(entry.v4.ip, src.shortTag, isCn ? "cn" : "overseas", isCn);
+    }
+    if (entry?.v6?.status === "ok" && entry.v6.ip) {
+      const isCn = entry.v6.cc === "CN" || Boolean(src.isDomestic && !entry.v6.cc);
+      add(entry.v6.ip, src.shortTag, isCn ? "cn" : "overseas", isCn);
+    }
+  }
+  for (const pair of latestWebRtcPublic) {
+    if (!pair?.ip) continue;
+    const isCn = pair.geo?.cc === "CN";
+    add(pair.ip, "WebRTC 公网", isCn ? "cn" : "overseas", isCn);
+  }
+  if (latestEdgeInfo?.ip) {
+    const isCn = latestEdgeInfo.country === "CN";
+    add(latestEdgeInfo.ip, "CF 边缘", isCn ? "cn" : "other", isCn);
+  }
+
+  return Array.from(map.values());
 }
 
 function renderAiEnvSnapshot({ loading = false } = {}) {
@@ -2067,7 +2123,7 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
       : navigator.language || "未知";
 
   const dnsDetailEl = document.getElementById("ai-snap-dns-detail");
-  const webrtcDetailEl = document.getElementById("ai-snap-webrtc-detail");
+  const webrtcAddrsEl = document.getElementById("ai-snap-webrtc-addrs");
   const edgeDetailEl = document.getElementById("ai-snap-edge-detail");
 
   if (!hasRunIpDiagnostics) {
@@ -2083,7 +2139,9 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
     setText("ai-snap-cn-v4", "待手动检测");
     setText("ai-snap-cn-v6", "待手动检测");
     if (dnsDetailEl) dnsDetailEl.textContent = "点击上方检测后，比对 DNS 解析出口与主力出口是否一致。";
-    if (webrtcDetailEl) webrtcDetailEl.textContent = "待手动检测是否暴露额外公网地址。";
+    setText("ai-snap-webrtc-state", "待手动检测");
+    if (webrtcAddrsEl) webrtcAddrsEl.textContent = "--";
+    setText("ai-snap-webrtc-impact", "待评估对境外 AI 的暴露风险");
     setText("ai-snap-tz-line", `本地 ${browserTz}（待比对出口）`);
     setText("ai-snap-lang-line", langs);
     if (edgeDetailEl) edgeDetailEl.textContent = "待探测 CF 边缘节点、TLS/HTTP 与 ASN 信息。";
@@ -2103,7 +2161,9 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
     setText("ai-snap-cn-v4", "正在探测...");
     setText("ai-snap-cn-v6", "正在探测...");
     if (dnsDetailEl) dnsDetailEl.textContent = "正在通过随机子域名探测 DNS 解析出口...";
-    if (webrtcDetailEl) webrtcDetailEl.textContent = "正在收集 ICE 候选地址...";
+    setText("ai-snap-webrtc-state", "探测中...");
+    if (webrtcAddrsEl) webrtcAddrsEl.textContent = "正在收集 ICE 候选...";
+    setText("ai-snap-webrtc-impact", "评估中...");
     setText("ai-snap-tz-line", `本地 ${browserTz}（正在比对出口...）`);
     setText("ai-snap-lang-line", langs);
     if (edgeDetailEl) edgeDetailEl.textContent = "正在请求 Cloudflare 边缘观测接口...";
@@ -2175,10 +2235,12 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
     if (dnsDetailEl) dnsDetailEl.textContent = "DNS 泄露接口暂时不可达，可前往基础检测页重试。";
   }
 
-  // 4. WebRTC
+  // 4. WebRTC (3 structured rows: 状态 / 地址 / 影响)
   if (latestWebRtcPublic.length === 0) {
     setBadge("ai-snap-webrtc-badge", "安全 / 未暴露", "ok");
-    if (webrtcDetailEl) webrtcDetailEl.textContent = "未暴露公网 WebRTC 候选地址（安全）。";
+    setText("ai-snap-webrtc-state", "未暴露公网候选地址");
+    if (webrtcAddrsEl) webrtcAddrsEl.textContent = "无公网 IP（已隐藏或未返回）";
+    setText("ai-snap-webrtc-impact", "对境外 AI 访问安全，无真实 IP 泄露");
   } else {
     const chips = latestWebRtcPublic
       .slice(0, 3)
@@ -2190,19 +2252,19 @@ function renderAiEnvSnapshot({ loading = false } = {}) {
       .join("、");
     if (latestEnvSummary.webrtcLeak) {
       setBadge("ai-snap-webrtc-badge", "泄露真实 IP", "bad");
-      if (webrtcDetailEl) {
-        webrtcDetailEl.innerHTML = `WebRTC 绕过代理暴露境内/额外公网 IP：${chips}，境外 AI 站点可能识别真实所在地。`;
-      }
+      setText("ai-snap-webrtc-state", "绕过代理暴露非海外出口 / 境内 IP");
+      if (webrtcAddrsEl) webrtcAddrsEl.innerHTML = chips;
+      setText("ai-snap-webrtc-impact", "高风险：境外 AI 站点可能识别真实所在地");
     } else if (latestEnvSummary.webrtcHasRestricted) {
       setBadge("ai-snap-webrtc-badge", "存在地区风险", "warn");
-      if (webrtcDetailEl) {
-        webrtcDetailEl.innerHTML = `WebRTC 暴露受限地区公网 IP：${chips}，访问境外 AI 服务存在风控风险。`;
-      }
+      setText("ai-snap-webrtc-state", "暴露受限地区公网 IP");
+      if (webrtcAddrsEl) webrtcAddrsEl.innerHTML = chips;
+      setText("ai-snap-webrtc-impact", "访问境外 AI 服务存在地区拦截与风控风险");
     } else {
       setBadge("ai-snap-webrtc-badge", "与海外出口一致", "ok");
-      if (webrtcDetailEl) {
-        webrtcDetailEl.innerHTML = `公网候选与海外出口一致：${chips}`;
-      }
+      setText("ai-snap-webrtc-state", "公网候选与海外出口一致");
+      if (webrtcAddrsEl) webrtcAddrsEl.innerHTML = chips;
+      setText("ai-snap-webrtc-impact", "暂未发现额外公网地址暴露风险");
     }
   }
 
@@ -2480,7 +2542,7 @@ async function renderCrossInsights() {
   if (!findings.length) {
     badgeEl.textContent = "未发现明显异常";
     badgeEl.className = "badge badge-ok";
-    listEl.innerHTML = `<div class="insight-item insight-ok"><strong>✓ 当前环境交叉校验通过</strong><p>双栈出口、DNS、时区与 WebRTC 未见明显冲突项。如需进一步核查过盾难度，可前往「网络工具箱 → IP 质量与 C 段」实测 Cloudflare Turnstile。</p></div>`;
+    listEl.innerHTML = `<div class="insight-item insight-ok"><strong>✓ 当前环境交叉校验通过</strong><p>双栈出口、DNS、时区与 WebRTC 未见明显冲突项。如需进一步核查过盾难度，可前往「深度网络检测 → IP 质量与 C 段」实测 Cloudflare Turnstile。</p></div>`;
     return;
   }
 

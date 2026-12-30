@@ -1,6 +1,7 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231c";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231d";
 
 const TOOL_TABS = new Set(["env-deep", "ip-quality", "dig", "dns"]);
+const STREAMING_BLOCKED_CC = new Set(["CN", "RU", "KP", "IR", "SY", "CU", "BY"]);
 
 const HEATMAP_TAGS = [
   { key: "ipsum", bit: 1, label: "IPsum" },
@@ -93,7 +94,8 @@ const DOH_ENDPOINTS = [
 
 let copyFn = () => {};
 let toastFn = () => {};
-let getDetectedIpsFn = () => ({ v4: "", v6: "" });
+let getAllDetectedIpsFn = () => [];
+let triggerDetectFn = () => {};
 
 let activeToolTab = "env-deep";
 let turnstileWidgetId = null;
@@ -235,6 +237,17 @@ function renderIpQualityResult(data) {
     heatmapHtml = `<div class="tip-box">KV 命名空间已绑定，但当前 <code>/8</code> 分片为空，请先在 GitHub Actions 运行一次 <code>Sync IP Blocklists</code> 工作流。</div>`;
   }
 
+  const cc = String(data.geo?.countryCode || "").toUpperCase();
+  const rawStreaming = data.scenarios?.streaming || "--";
+  const streamingLabel =
+    rawStreaming === "易被封锁"
+      ? rawStreaming
+      : STREAMING_BLOCKED_CC.has(cc)
+        ? `不可用 / 地区受限 (${cc})`
+        : (cc === "HK" || cc === "MO") && rawStreaming === "较友好"
+          ? "部分可用（TikTok 受限）"
+          : rawStreaming;
+
   box.innerHTML = `
     <div class="iq-summary-grid">
       <div class="iq-kpi-card">
@@ -258,7 +271,7 @@ function renderIpQualityResult(data) {
         </div>
         <div class="iq-scenarios">
           <div class="iq-scenario-item"><span>AI 对话 / 编程</span><strong>${escapeHtml(data.scenarios?.ai || "--")}</strong></div>
-          <div class="iq-scenario-item"><span>海外流媒体</span><strong>${escapeHtml(data.scenarios?.streaming || "--")}</strong></div>
+          <div class="iq-scenario-item"><span>海外流媒体</span><strong>${escapeHtml(streamingLabel)}</strong></div>
           <div class="iq-scenario-item"><span>人机验证难度</span><strong>${escapeHtml(data.scenarios?.captcha || "--")}</strong></div>
           <div class="iq-scenario-item"><span>邮件发信信誉</span><strong>${escapeHtml(data.scenarios?.mail || "--")}</strong></div>
         </div>
@@ -671,10 +684,61 @@ async function runDohBenchmark() {
   toastFn("DoH 测速完成");
 }
 
-export function initToolsPage(onCopy, onToast, getDetectedIps) {
+export function refreshIpQualityDetectedIps() {
+  const wrap = document.getElementById("iq-detected-ips");
+  if (!wrap) return;
+
+  const list = getAllDetectedIpsFn();
+  if (!Array.isArray(list) || !list.length) {
+    wrap.innerHTML = `
+      <span class="iq-detected-label">已探测 IP 快捷填入：</span>
+      <span class="muted-text" style="font-size:0.8rem">尚未探测本机 IP</span>
+      <button type="button" class="copy-mini-btn" id="iq-trigger-detect-btn">立即检测本机全部 IP</button>
+    `;
+    document.getElementById("iq-trigger-detect-btn")?.addEventListener("click", () => {
+      triggerDetectFn();
+    });
+    return;
+  }
+
+  const chips = list
+    .map((item) => {
+      const famTag = `<span class="proto-tag ${item.family === "v6" ? "proto-v6" : "proto-v4"}">${item.family === "v6" ? "IPv6" : "IPv4"}</span>`;
+      const regionLabel = item.isCn ? "境内" : item.region === "overseas" ? "境外" : "边缘";
+      const srcLabel = `${regionLabel} · ${item.sources[0] || "已探测"}`;
+      const privacyAttr = item.isCn ? "ip cn" : "ip";
+      return `
+        <button type="button" class="iq-ip-chip" data-iq-ip="${escapeHtml(item.ip)}" title="${escapeHtml(item.sources.join(" / "))}">
+          ${famTag}
+          <span class="iq-ip-chip-src">${escapeHtml(srcLabel)}</span>
+          <code class="mono" data-privacy="${privacyAttr}">${escapeHtml(item.ip)}</code>
+        </button>
+      `;
+    })
+    .join("");
+
+  wrap.innerHTML = `
+    <div class="iq-detected-label">已探测 IP 快捷填入（点击直接查询 · 共 ${list.length} 个）：</div>
+    <div class="iq-detected-list">${chips}</div>
+  `;
+
+  wrap.querySelectorAll("[data-iq-ip]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ip = btn.dataset.iqIp || "";
+      const input = document.getElementById("iq-input");
+      if (input && ip) {
+        input.value = ip;
+        runIpQualityLookup();
+      }
+    });
+  });
+}
+
+export function initToolsPage(onCopy, onToast, getAllDetectedIps, onTriggerDetect) {
   copyFn = onCopy || (() => {});
   toastFn = onToast || (() => {});
-  getDetectedIpsFn = getDetectedIps || (() => ({ v4: "", v6: "" }));
+  getAllDetectedIpsFn = getAllDetectedIps || (() => []);
+  triggerDetectFn = onTriggerDetect || (() => {});
 
   // Sub-tab switching
   document.querySelectorAll("[data-tool-tab]").forEach((btn) => {
@@ -686,24 +750,7 @@ export function initToolsPage(onCopy, onToast, getDetectedIps) {
   document.getElementById("iq-input")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") runIpQualityLookup();
   });
-  document.getElementById("iq-fill-v4")?.addEventListener("click", () => {
-    const { v4 } = getDetectedIpsFn();
-    if (!v4) {
-      toastFn("请先在「IP 双栈检测」手动检测 IP，或直接输入任意 IP");
-      return;
-    }
-    document.getElementById("iq-input").value = v4;
-    runIpQualityLookup();
-  });
-  document.getElementById("iq-fill-v6")?.addEventListener("click", () => {
-    const { v6 } = getDetectedIpsFn();
-    if (!v6) {
-      toastFn("暂未检测到当前 IPv6 出口，请先检测或手动输入");
-      return;
-    }
-    document.getElementById("iq-input").value = v6;
-    runIpQualityLookup();
-  });
+  refreshIpQualityDetectedIps();
 
   // Turnstile
   document.getElementById("ts-start-btn")?.addEventListener("click", startTurnstileTest);
