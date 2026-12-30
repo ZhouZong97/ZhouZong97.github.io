@@ -10,14 +10,14 @@
     {
       "heading": "本站包含哪些核心模块",
       "bullets": [
-        "顶部导航按场景划分为 5 大检测分类 + 文档：基础网络检测（#/ip）、深度网络检测（#/tools）、AI 检测（#/ai，整合导航与终端脚本）、游戏 & NAT（#/gaming）、状态监测（#/status）以及实用教程（#/tutorials）。",
-        "基础网络检测（#/ip）：默认不自动获取或展示任何 IP，需手动点击「开始检测所有 IP 信息」触发；顶部提供「隐藏所有 IP / 隐藏境内信息」截图模糊开关；整齐 6 宫格展示 AI 环境评分、海外主力 IPv4/IPv6、境内直连 IPv4/IPv6、浏览器环境与 WebRTC 多地址探测（已过滤 0.0.0.0 / :: 占位符）及 Cloudflare 边缘风控信息，并附带跨项「综合发现」与 IPv4 vs IPv6 速度对比。",
-        "设备与浏览器（仅本地读取）：页面打开即可读取操作系统、浏览器、语言、本地时区、屏幕分辨率、网络类型与安全标志，支持展开 40+ 项详细指纹与自动化/伪装自查（含边缘 TLS/HTTP/RTT）。",
-        "深度网络检测（#/tools）：集成任意 IP 质量与 16×16 /24 C 段热力图（GitHub Actions + 免费 Workers KV 每日同步 6 大公开名单）、Cloudflare Turnstile 人机验证实测、域名与 HTTPS 体检（多源 DoH 一致性 + DNSSEC + SPF/DMARC + RDAP + 安全响应头 / HTTP3 / 重定向）、9 家公共 DoH 测速排行，以及单 IP/ASN 查询与本地 CIDR 前缀合并工具。",
-        "游戏 & NAT（#/gaming）：纯浏览器免下载——手动触发 6 个公开 STUN 节点判定锥形映射（NAT1–3）与对称型（NAT4），附实时协议探测日志、PS5/Xbox/Switch 对照表、CGNAT 启发式 + 路由器 WAN IP 纯本地比对，以及 8 个游戏平台与 10 个亚太/欧美区服 3 次中位 HTTPS 延迟测试。",
+        "顶部导航结构：首个菜单为可折叠下拉入口（整合基础网络检测、深度网络检测、AI 检测、游戏 & NAT 检测），右侧独立保留「状态监测」「实用教程」「终端脚本」。",
+        "基础网络检测（#/ip）：专注最基础的 IPv4 / IPv6 双栈出口、境内直连对照、WebRTC 多地址探测、基础设备信息、多源测速、DNS 泄露与全中文终端汇总；默认不自动探测 IP。",
+        "深度网络检测（#/tools）：集中收纳环境深度与风控（Cloudflare 边缘信息、综合发现、v4/v6 速度对比、40+ 项浏览器画像、第三方快捷入口）、IP 质量与 /24 C 段热力图、域名与 HTTPS 体检、DoH 测速与 ASN / CIDR 工具。",
+        "AI 检测（#/ai）：集中展示 AI 环境可用度评分（0–100 仪表盘）与 28 个常用 AI 网站导航（含 Muse，支持搜索与直连/海外筛选）。",
+        "游戏 & NAT（#/gaming）：右上角一键检测全部内容——双阶段 WebRTC STUN 探测（避免 RFC 8445 候选去重误报）、CGNAT 诊断（可选任意已探测 IPv4 + 路由器 WAN IP 本地比对），以及区分境内/境外的游戏平台与区服延迟测速。",
+        "终端脚本（#/cli）：独立页面，支持一行 curl test.cqcet.vip 返回纯文本中文 IP 与归属地，并提供免 Root 的 check.sh（9 个 AI + 6 个流媒体/国际平台解锁检测，支持 -A / -S / -M 4 / -M 6）。",
         "多源测速、DNS 泄露与深度入口：内置 2 个中国源（樱花落、DDNSPod）+ 2 个美国/海外源（Cloudflare、ident.me）各自并发测 IPv4 与 IPv6 归属地及耗时；附带随机子域名 DNS 泄露检测、全中文终端汇总视图（可一键复制），以及 Scamalytics / BGP Toolkit / Whoer / Ping0.cc 四个第三方深度检测入口。",
-        "状态监控：按 OpenAI → Claude → Gemini → Grok → Muse → GitHub → Cloudflare → Qwen → DeepSeek → Kimi 顺序展示官方服务状态与 24 小时 / 60 分钟时间轴；右侧按「中国大陆（境内）/ 海外（境外）」分组对每个目标（含 Muse）连续采样 3 次计算平均 RTT，两侧均支持实时搜索过滤。",
-        "AI 检测（#/ai）：整合 28 个常用 AI 网站导航（含 Muse，支持搜索与直连/海外筛选）与免 Root 终端脚本（curl test.cqcet.vip + check.sh 9 个 AI 与 6 个流媒体/国际平台解锁检测，支持 -A / -S / -M 4 / -M 6）。"
+        "状态监测（#/status）：按 OpenAI → Claude → Gemini → Grok → Muse → GitHub → Cloudflare → Qwen → DeepSeek → Kimi 顺序展示官方服务状态与 24 小时 / 60 分钟时间轴；右侧按「中国大陆（境内）/ 海外（境外）」分组对每个目标（含 Muse）连续采样 3 次计算平均 RTT，两侧均支持实时搜索过滤。"
       ]
     },
     {

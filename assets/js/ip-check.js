@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261230d";
-import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261230d";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231a";
+import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231a";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -1137,10 +1137,11 @@ async function runSameOriginEdgeCheck(currentRunId) {
         ${riskRows.join("")}
       </dl>
     `;
-    if (fpPanelExpanded) {
+    if (document.getElementById("dev-fp-body")) {
       renderDetailedFingerprint(document.getElementById("dev-fp-body"), latestEdgeInfo);
     }
     renderCrossInsights();
+    window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
   } catch {
     if (currentRunId !== ipRunId) return;
     latestEdgeInfo = null;
@@ -1654,6 +1655,7 @@ function renderMultiSourceList() {
 
   renderIpGeoTerminalSummary();
   syncV4V6FromMultiSource();
+  window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
 }
 
 export async function refreshSingleIpSource(key, geoCache = new Map()) {
@@ -2006,6 +2008,7 @@ export async function runIpDiagnostics() {
   await runSameOriginEdgeCheck(currentRunId);
   if (currentRunId !== ipRunId) return;
   await renderCrossInsights();
+  window.dispatchEvent(new CustomEvent("ai-radar:ips-updated"));
 }
 
 /* ---------------- Cross Insights & v4 vs v6 Speed ---------------- */
@@ -2015,6 +2018,37 @@ export function getLatestDetectedIps() {
     v4: latestExitState.v4?.ip || "",
     v6: latestExitState.v6?.ip || "",
   };
+}
+
+export function getAllDetectedIpv4s() {
+  const map = new Map();
+  const add = (ip, label) => {
+    const clean = String(ip || "").trim();
+    if (!clean || !isValidIpv4(clean) || isUnspecifiedIp(clean)) return;
+    if (!map.has(clean)) map.set(clean, []);
+    const list = map.get(clean);
+    if (label && !list.includes(label)) list.push(label);
+  };
+
+  add(latestExitState.v4?.ip, "海外主力 IPv4");
+  add(latestCnState.v4?.ip, "境内直连 IPv4");
+  for (const src of MULTI_IP_SOURCES) {
+    const entry = multiSourceState.get(src.key);
+    if (entry?.v4?.status === "ok" && entry.v4.ip) {
+      add(entry.v4.ip, `多源 · ${src.shortTag}`);
+    }
+  }
+  for (const pair of latestWebRtcPublic) {
+    if (pair?.ip) add(pair.ip, "WebRTC 候选");
+  }
+  if (latestEdgeInfo?.ip) {
+    add(latestEdgeInfo.ip, "Cloudflare 边缘");
+  }
+  for (const r of latestDnsResolvers) {
+    if (r?.ip) add(r.ip, "DNS 解析出口");
+  }
+
+  return Array.from(map.entries()).map(([ip, sources]) => ({ ip, sources }));
 }
 
 function medianMs(nums) {
@@ -2260,17 +2294,7 @@ async function renderCrossInsights() {
 }
 
 export function initFingerprintPanel() {
-  const toggleBtn = document.getElementById("toggle-fp-detail-btn");
-  const panel = document.getElementById("dev-fp-panel");
   const body = document.getElementById("dev-fp-body");
-  if (!toggleBtn || !panel || !body) return;
-
-  toggleBtn.addEventListener("click", async () => {
-    fpPanelExpanded = !fpPanelExpanded;
-    panel.classList.toggle("hidden", !fpPanelExpanded);
-    toggleBtn.textContent = fpPanelExpanded ? "收起详细画像" : "展开详细画像与伪装自查（40+ 项）";
-    if (fpPanelExpanded) {
-      await renderDetailedFingerprint(body, latestEdgeInfo);
-    }
-  });
+  if (!body) return;
+  renderDetailedFingerprint(body, latestEdgeInfo);
 }

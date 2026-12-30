@@ -1,7 +1,7 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261230d";
-import { mergeCidrs } from "./cidr.js?v=20261230d";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231a";
+import { mergeCidrs } from "./cidr.js?v=20261231a";
 
-const TOOL_TABS = new Set(["ip-quality", "dig", "dns", "asn"]);
+const TOOL_TABS = new Set(["env-deep", "ip-quality", "dig", "dns", "asn"]);
 
 const HEATMAP_TAGS = [
   { key: "ipsum", bit: 1, label: "IPsum" },
@@ -96,7 +96,7 @@ let copyFn = () => {};
 let toastFn = () => {};
 let getDetectedIpsFn = () => ({ v4: "", v6: "" });
 
-let activeToolTab = "ip-quality";
+let activeToolTab = "env-deep";
 let turnstileWidgetId = null;
 let turnstileScriptPromise = null;
 let turnstileStartMs = 0;
@@ -123,7 +123,7 @@ function median(nums) {
 }
 
 export function activateToolTab(tabName, { syncHash = false } = {}) {
-  const target = TOOL_TABS.has(tabName) ? tabName : "ip-quality";
+  const target = TOOL_TABS.has(tabName) ? tabName : "env-deep";
   activeToolTab = target;
 
   document.querySelectorAll("[data-tool-tab]").forEach((btn) => {

@@ -20,7 +20,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261230d" />
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261231a" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -45,12 +45,30 @@
       </a>
 
       <nav class="nav-links" aria-label="主导航">
-        <a href="#/ip" data-route="ip" class="active">基础网络检测</a>
-        <a href="#/tools" data-route="tools">深度网络检测</a>
-        <a href="#/ai" data-route="ai">AI 检测</a>
-        <a href="#/gaming" data-route="gaming">游戏 &amp; NAT</a>
+        <div class="nav-dropdown" id="nav-detect-dropdown">
+          <button
+            type="button"
+            class="nav-dropdown-toggle active"
+            id="nav-detect-toggle"
+            aria-expanded="false"
+            aria-haspopup="true"
+            aria-controls="nav-detect-menu"
+          >
+            <span id="nav-detect-label">基础网络检测</span>
+            <svg class="nav-dropdown-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+          <div class="nav-dropdown-menu" id="nav-detect-menu" role="menu">
+            <a href="#/ip" data-route="ip" role="menuitem" class="active">基础网络检测</a>
+            <a href="#/tools" data-route="tools" role="menuitem">深度网络检测</a>
+            <a href="#/ai" data-route="ai" role="menuitem">AI 检测</a>
+            <a href="#/gaming" data-route="gaming" role="menuitem">游戏 &amp; NAT 检测</a>
+          </div>
+        </div>
         <a href="#/status" data-route="status">状态监测</a>
         <a href="#/tutorials" data-route="tutorials">实用教程</a>
+        <a href="#/cli" data-route="cli">终端脚本</a>
       </nav>
 
       <div class="topbar-actions">
@@ -81,9 +99,9 @@
     <section class="page-view active" data-page="ip">
       <div class="hero">
         <div class="hero-copy">
-          <h1>AI 导航 · 双栈 IPv4/IPv6 与环境风控雷达</h1>
+          <h1>AI Radar · 双栈 IPv4/IPv6 基础网络检测</h1>
           <p class="hero-desc">
-            一站式检测当前网络 <strong>IPv4 / IPv6 双栈出口</strong>、国内外分流、时区/语言/WebRTC 多地址环境，实时观测主流 AI 服务状态与连通延迟。
+            专注最基础、最直观的 <strong>IPv4 / IPv6 双栈出口</strong>、国内外分流对照、多源测速与 DNS 泄露排查。进阶风控画像、域名体检与 AI 导航请前往顶部菜单对应分类。
           </p>
         </div>
         <div class="hero-actions">
@@ -94,15 +112,15 @@
             </svg>
             <span>开始 IP 与状态全量检测</span>
           </button>
-          <a href="#/ai" data-route="ai" class="btn btn-outline">直达 AI 检测</a>
+          <a href="#/tools" data-route="tools" data-sub="env-deep" class="btn btn-outline">查看深度检测</a>
         </div>
       </div>
 
       <div class="section-block">
         <div class="section-header">
           <div>
-            <span class="section-eyebrow">01 // DUAL-STACK NETWORK DIAGNOSTICS</span>
-            <h2>IPv4 / IPv6 双栈出口与 AI 环境自检</h2>
+            <span class="section-eyebrow">01 // BASIC DUAL-STACK IP DIAGNOSTICS</span>
+            <h2>IPv4 / IPv6 基础双栈检测</h2>
           </div>
           <div class="section-tools">
             <label class="privacy-toggle" title="模糊页面中所有公网与内网 IP 地址，方便截图分享">
@@ -133,32 +151,8 @@
         <!-- Mild dual-stack warning banner -->
         <div id="dual-stack-alert" class="alert-banner hidden" role="alert"></div>
 
-        <!-- Aligned 6-Card Diagnostics Grid (3 columns x 2 rows) -->
-        <div class="diag-grid-6" id="diag-grid-6">
-          <article class="card score-card">
-            <div class="card-head">
-              <span class="card-label">AI 环境可用度评分</span>
-              <span id="score-badge" class="badge badge-neutral">待检测</span>
-            </div>
-            <div class="score-body">
-              <div class="gauge-wrap">
-                <svg class="gauge-svg" viewBox="0 0 120 120">
-                  <circle class="gauge-track" cx="60" cy="60" r="50"></circle>
-                  <circle id="gauge-progress" class="gauge-progress" cx="60" cy="60" r="50"></circle>
-                </svg>
-                <div class="gauge-center">
-                  <strong id="score-value" class="mono">--</strong>
-                  <span>/ 100</span>
-                </div>
-              </div>
-              <div class="score-meta">
-                <p id="score-summary" class="score-summary">默认不自动探测 IP，请点击上方「开始检测所有 IP 信息」按钮启动测试。</p>
-                <div id="ai-unlock-badges" class="unlock-pills"></div>
-              </div>
-            </div>
-            <div id="score-breakdown" class="score-breakdown"></div>
-          </article>
-
+        <!-- Basic 4-Card Diagnostics Grid (2 columns x 2 rows) -->
+        <div class="diag-grid-4" id="diag-grid-4">
           <article class="card ip-card" id="card-ipv4">
             <div class="card-head">
               <div class="card-title-row">
@@ -245,24 +239,9 @@
               </div>
             </div>
           </article>
-
-          <article class="card" id="worker-deep-card">
-            <div class="card-head">
-              <span class="card-label">边缘安全与深度风控检测</span>
-              <span id="cf-status-badge" class="badge badge-neutral">待检测</span>
-            </div>
-            <div id="cf-deep-body" class="cf-deep-body">
-              <dl class="kv-list" style="width:100%">
-                <div><dt>边缘节点 / Colo</dt><dd class="mono">--</dd></div>
-                <div><dt>边缘观测 IP</dt><dd class="mono" data-privacy="ip">待手动检测</dd></div>
-                <div><dt>ASN / 组织</dt><dd class="mono">--</dd></div>
-                <div><dt>TLS / HTTP</dt><dd class="mono">--</dd></div>
-              </dl>
-            </div>
-          </article>
         </div>
 
-        <!-- Local Device & Browser Card -->
+        <!-- Local Device & Browser Card (Basic Only) -->
         <article class="card device-env-card" id="card-device-env">
           <div class="device-env-head">
             <div>
@@ -355,39 +334,7 @@
             <span class="dev-flag"><span id="dev-dot-secure" class="dev-flag-dot dot-ok"></span><span id="dev-flag-secure">安全上下文: --</span></span>
             <span class="dev-flag"><span id="dev-dot-cookie" class="dev-flag-dot dot-ok"></span><span id="dev-flag-cookie">Cookie: --</span></span>
             <span class="dev-flag"><span id="dev-dot-dnt" class="dev-flag-dot dot-warn"></span><span id="dev-flag-dnt">请勿追踪: --</span></span>
-            <button id="toggle-fp-detail-btn" class="copy-mini-btn" type="button" style="margin-left:auto">展开详细画像与伪装自查（40+ 项）</button>
-          </div>
-          <div id="dev-fp-panel" class="dev-fp-panel hidden">
-            <div id="dev-fp-body"></div>
-          </div>
-        </article>
-
-        <!-- Cross-Item Insights & IPv4 vs IPv6 Speed Comparison -->
-        <article class="card insights-card" id="card-insights">
-          <div class="card-head">
-            <span class="card-label">综合发现（跨项交叉诊断）</span>
-            <span id="insights-badge" class="badge badge-neutral">待检测</span>
-          </div>
-          <div id="insights-list" class="insights-list">
-            <div class="muted-text" style="margin:0">完成手动 IP 检测后，系统将交叉比对双栈出口、IP 类型、时区、DNS 泄露、WebRTC 与 IPv4/IPv6 速度差，自动汇总风险结论。</div>
-          </div>
-        </article>
-
-        <article class="card v4v6-speed-card" id="card-v4v6-speed">
-          <div class="card-head">
-            <span class="card-label">IPv4 vs IPv6 双栈速度对比</span>
-            <div class="card-head-tools">
-              <span id="v4v6-speed-badge" class="badge badge-neutral">待检测</span>
-              <button id="run-v4v6-btn" class="copy-mini-btn" type="button">精准对比（3次中位）</button>
-            </div>
-          </div>
-          <div class="doc-table-wrap">
-            <table class="doc-table">
-              <thead><tr><th>双栈探测源</th><th>IPv4 耗时 / 地区</th><th>IPv6 耗时 / 地区</th><th>协议差值结论</th></tr></thead>
-              <tbody id="v4v6-speed-body">
-                <tr><td colspan="4" class="muted-text" style="text-align:center">待手动检测 IP 后自动生成对比，或点击「精准对比（3次中位）」</td></tr>
-              </tbody>
-            </table>
+            <a href="#/tools/env-deep" data-route="tools" data-sub="env-deep" class="copy-mini-btn" style="margin-left:auto;text-decoration:none">查看 40+ 项深度画像 →</a>
           </div>
         </article>
 
@@ -429,9 +376,81 @@
           </div>
           <div id="ip-geo-terminal" class="ip-geo-terminal mono">待手动点击「开始检测所有 IP 信息」后生成全中文 IP 归属地与测速汇总...</div>
         </article>
+      </div>
+    </section>
 
-        <!-- Third-Party Deep Check Quick Links -->
-        <article class="card deep-links-card" id="card-deep-links">
+    <!-- Page 2: Deep Network Diagnostics -->
+    <section class="page-view" data-page="tools">
+      <div class="page-head">
+        <div>
+          <span class="section-eyebrow">02 // DEEP NETWORK &amp; SECURITY DIAGNOSTICS</span>
+          <h1>深度网络检测</h1>
+          <p class="page-desc">收纳进阶细节与专业排查工具：边缘风控、综合发现、v4/v6 速度对比、40+ 项浏览器画像、任意 IP 质量与 <code>/24</code> 热力图、域名与 HTTPS 安全体检、DoH 测速及 ASN / CIDR 工具。</p>
+        </div>
+      </div>
+
+      <div class="tool-tabs" role="tablist" aria-label="深度网络检测分类">
+        <button type="button" class="filter-pill active" data-tool-tab="env-deep">环境深度与风控</button>
+        <button type="button" class="filter-pill" data-tool-tab="ip-quality">IP 质量与 C 段</button>
+        <button type="button" class="filter-pill" data-tool-tab="dig">域名与 HTTPS 体检</button>
+        <button type="button" class="filter-pill" data-tool-tab="dns">DoH DNS 测速</button>
+        <button type="button" class="filter-pill" data-tool-tab="asn">ASN 与 CIDR 工具</button>
+      </div>
+
+      <!-- Tool 0: Deep Environment & Risk Details -->
+      <div class="tool-panel active" data-tool-panel="env-deep">
+        <article class="card" id="worker-deep-card">
+          <div class="card-head">
+            <span class="card-label">边缘安全与深度风控检测</span>
+            <span id="cf-status-badge" class="badge badge-neutral">待检测</span>
+          </div>
+          <div id="cf-deep-body" class="cf-deep-body">
+            <dl class="kv-list" style="width:100%">
+              <div><dt>边缘节点 / Colo</dt><dd class="mono">--</dd></div>
+              <div><dt>边缘观测 IP</dt><dd class="mono" data-privacy="ip">待手动检测</dd></div>
+              <div><dt>ASN / 组织</dt><dd class="mono">--</dd></div>
+              <div><dt>TLS / HTTP</dt><dd class="mono">--</dd></div>
+            </dl>
+          </div>
+        </article>
+
+        <article class="card insights-card" id="card-insights">
+          <div class="card-head">
+            <span class="card-label">综合发现（跨项交叉诊断）</span>
+            <span id="insights-badge" class="badge badge-neutral">待检测</span>
+          </div>
+          <div id="insights-list" class="insights-list">
+            <div class="muted-text" style="margin:0">完成「基础网络检测」中的手动 IP 检测后，此处将交叉比对双栈出口、IP 类型、时区、DNS 泄露、WebRTC 与 IPv4/IPv6 速度差，自动汇总风险结论。</div>
+          </div>
+        </article>
+
+        <article class="card v4v6-speed-card" id="card-v4v6-speed">
+          <div class="card-head">
+            <span class="card-label">IPv4 vs IPv6 双栈速度对比</span>
+            <div class="card-head-tools">
+              <span id="v4v6-speed-badge" class="badge badge-neutral">待检测</span>
+              <button id="run-v4v6-btn" class="copy-mini-btn" type="button">精准对比（3次中位）</button>
+            </div>
+          </div>
+          <div class="doc-table-wrap">
+            <table class="doc-table">
+              <thead><tr><th>双栈探测源</th><th>IPv4 耗时 / 地区</th><th>IPv6 耗时 / 地区</th><th>协议差值结论</th></tr></thead>
+              <tbody id="v4v6-speed-body">
+                <tr><td colspan="4" class="muted-text" style="text-align:center">待手动检测 IP 后自动生成对比，或点击「精准对比（3次中位）」</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card" id="card-fp-deep" style="margin-top:16px">
+          <div class="card-head">
+            <span class="card-label">详细浏览器画像与伪装自查（40+ 项 · 纯本地读取）</span>
+            <span class="badge badge-ok">仅本地读取</span>
+          </div>
+          <div id="dev-fp-body"></div>
+        </article>
+
+        <article class="card deep-links-card" id="card-deep-links" style="margin-top:16px">
           <div class="card-head">
             <span class="card-label">第三方深度检测快捷入口</span>
             <div class="deep-target-tools">
@@ -474,27 +493,9 @@
           </div>
         </article>
       </div>
-    </section>
-
-    <!-- Page 2: Deep Network Diagnostics -->
-    <section class="page-view" data-page="tools">
-      <div class="page-head">
-        <div>
-          <span class="section-eyebrow">02 // DEEP NETWORK &amp; SECURITY DIAGNOSTICS</span>
-          <h1>深度网络检测</h1>
-          <p class="page-desc">零成本自托管工具集：任意 IP 质量与 <code>/24</code> C 段热力图、Cloudflare 人机验证实测、域名与 HTTPS 安全体检（DoH / DNSSEC / SPF / RDAP / 安全响应头）、公共 DoH 测速与 ASN / CIDR 前缀合并。</p>
-        </div>
-      </div>
-
-      <div class="tool-tabs" role="tablist" aria-label="深度网络检测分类">
-        <button type="button" class="filter-pill active" data-tool-tab="ip-quality">IP 质量与 C 段</button>
-        <button type="button" class="filter-pill" data-tool-tab="dig">域名与 HTTPS 体检</button>
-        <button type="button" class="filter-pill" data-tool-tab="dns">DoH DNS 测速</button>
-        <button type="button" class="filter-pill" data-tool-tab="asn">ASN 与 CIDR 工具</button>
-      </div>
 
       <!-- Tool 1: IP Quality + KV /24 Heatmap + Turnstile -->
-      <div class="tool-panel active" data-tool-panel="ip-quality">
+      <div class="tool-panel" data-tool-panel="ip-quality">
         <article class="card tool-card">
           <div class="card-head">
             <span class="card-label">任意 IP 质量与 <code>/24</code> C 段画像（6 大免费公开黑名单 + 可选风控密钥）</span>
@@ -680,121 +681,86 @@
       </div>
     </section>
 
-    <!-- Page 3: AI Detection (AI Navigation + Terminal Scripts) -->
+    <!-- Page 3: AI Detection (AI Environment Score + AI Navigation) -->
     <section class="page-view" data-page="ai">
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">03 // AI DIRECTORY &amp; UNLOCK CHECKER</span>
-          <h1>AI 检测与导航</h1>
-          <p class="page-desc">整合 28 个精选 AI 常用入口与免 Root 终端解锁脚本，补充浏览器跨域无法完成的真实 AI / 流媒体地区探测。</p>
+          <span class="section-eyebrow">03 // AI READINESS &amp; DIRECTORY</span>
+          <h1>AI 检测与网站导航</h1>
+          <p class="page-desc">集中展示 AI 环境可用度评分与 28 个常用 AI 网站入口（命令行解锁与测速脚本已独立放至顶部「终端脚本」）。</p>
+        </div>
+        <div class="section-tools">
+          <button id="ai-start-ip-check-btn" class="btn btn-primary btn-sm" type="button">开始 / 刷新 AI 环境检测</button>
         </div>
       </div>
 
-      <div class="tool-tabs" role="tablist" aria-label="AI 检测子分类">
-        <button type="button" class="filter-pill active" data-ai-tab="nav">AI 网站导航</button>
-        <button type="button" class="filter-pill" data-ai-tab="cli">终端解锁与查 IP 脚本</button>
-      </div>
-
-      <div class="tool-panel active" data-ai-panel="nav">
-        <div class="filter-bar" style="align-items:center">
-          <div id="category-pills" class="pill-group" role="tablist" aria-label="AI 分类筛选"></div>
-          <div class="nav-controls" style="margin-left:auto">
-            <div class="search-box">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="7"></circle>
-                <path d="m20 20-3.5-3.5" stroke-linecap="round"></path>
-              </svg>
-              <input id="nav-search-input" type="search" placeholder="搜索 AI 名称、能力或标签（如 Claude / 生图 / API）..." />
+      <article class="card score-card" id="score-card" style="margin-bottom:18px">
+        <div class="card-head">
+          <span class="card-label">AI 环境可用度评分</span>
+          <span id="score-badge" class="badge badge-neutral">待检测</span>
+        </div>
+        <div class="score-body">
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 120 120">
+              <circle class="gauge-track" cx="60" cy="60" r="50"></circle>
+              <circle id="gauge-progress" class="gauge-progress" cx="60" cy="60" r="50"></circle>
+            </svg>
+            <div class="gauge-center">
+              <strong id="score-value" class="mono">--</strong>
+              <span>/ 100</span>
             </div>
+          </div>
+          <div class="score-meta">
+            <p id="score-summary" class="score-summary">默认不自动探测 IP，请点击右上角「开始 / 刷新 AI 环境检测」或在「基础网络检测」手动启动。</p>
+            <div id="ai-unlock-badges" class="unlock-pills"></div>
           </div>
         </div>
-        <div class="filter-bar" style="margin-top:-6px">
-          <div id="access-pills" class="pill-group" role="tablist" aria-label="网络访问方式筛选">
-            <button type="button" class="filter-pill active" data-access="all">全部网络</button>
-            <button type="button" class="filter-pill" data-access="direct">国内直连</button>
-            <button type="button" class="filter-pill" data-access="proxy">需海外网络</button>
-          </div>
-        </div>
+        <div id="score-breakdown" class="score-breakdown"></div>
+      </article>
 
-        <div id="ai-nav-grid" class="nav-grid"></div>
-      </div>
-
-      <div class="tool-panel" data-ai-panel="cli">
-        <div class="card cli-card cli-card-spaced">
-          <div class="cli-info">
-            <h3>一行 curl test.cqcet.vip 返回当前 IP 与中文归属地</h3>
-            <p>
-              无需安装任何脚本、无需额外参数，直接在终端运行 <code>curl test.cqcet.vip</code> 即可返回纯文本中文 IP 与归属地。
-            </p>
-            <div class="cli-mode-tabs" id="cli-myip-tabs">
-              <button type="button" class="filter-pill active" data-cmd="curl test.cqcet.vip">默认自动</button>
-              <button type="button" class="filter-pill" data-cmd="curl -4 test.cqcet.vip">仅 IPv4 (-4)</button>
-              <button type="button" class="filter-pill" data-cmd="curl -6 test.cqcet.vip">仅 IPv6 (-6)</button>
-              <button type="button" class="filter-pill" data-cmd="curl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip">双栈同时 (v4+v6)</button>
-            </div>
-          </div>
-          <div class="cli-terminal">
-            <div class="terminal-bar">
-              <span class="t-dot t-red"></span>
-              <span class="t-dot t-yellow"></span>
-              <span class="t-dot t-green"></span>
-              <span class="t-title mono">curl / plain text</span>
-              <button id="copy-cli-myip-btn" type="button" class="copy-mini-btn">复制命令</button>
-            </div>
-            <pre class="terminal-code"><code id="cli-myip-code">curl test.cqcet.vip</code></pre>
-            <div class="cli-sample-output mono"># 示例输出：当前 IP：223.5.5.5  来自于：中国 浙江 杭州  阿里云</div>
-          </div>
-        </div>
-
-        <div class="card cli-card">
-          <div class="cli-info">
-            <h3>在服务器或本机终端精准测试 IPv4 / IPv6、AI 与流媒体解锁</h3>
-            <p>
-              仓库根目录已内置轻量免 Root Bash 脚本 <code>check.sh</code>，支持 Linux / macOS，自动检测 IPv4 / IPv6 出口一致性、9 个主流 AI 平台（ChatGPT、Gemini、Claude、Grok、Muse、GitHub、Qwen、DeepSeek、Kimi）以及 6 个海外流媒体/工具（Netflix、Disney+、YouTube、TikTok、Copilot、Perplexity）解锁状态。
-            </p>
-            <div class="cli-mode-tabs" id="cli-mode-tabs">
-              <button type="button" class="filter-pill active" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh)">全量 (AI+流媒体)</button>
-              <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -A">仅 AI (-A)</button>
-              <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -S">仅流媒体 (-S)</button>
-              <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -M 4">仅 IPv4 (-M 4)</button>
-              <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -M 6">仅 IPv6 (-M 6)</button>
-              <button type="button" class="filter-pill" data-cmd="bash ./check.sh">本地运行 (./check.sh)</button>
-            </div>
-          </div>
-          <div class="cli-terminal">
-            <div class="terminal-bar">
-              <span class="t-dot t-red"></span>
-              <span class="t-dot t-yellow"></span>
-              <span class="t-dot t-green"></span>
-              <span class="t-title mono">zsh / bash</span>
-              <button id="copy-cli-btn" type="button" class="copy-mini-btn">复制命令</button>
-            </div>
-            <pre class="terminal-code"><code id="cli-command-code">bash &lt;(curl -Ls https://www.cqcet.vip/check.sh)</code></pre>
+      <div class="filter-bar" style="align-items:center">
+        <div id="category-pills" class="pill-group" role="tablist" aria-label="AI 分类筛选"></div>
+        <div class="nav-controls" style="margin-left:auto">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5" stroke-linecap="round"></path>
+            </svg>
+            <input id="nav-search-input" type="search" placeholder="搜索 AI 名称、能力或标签（如 Claude / 生图 / API）..." />
           </div>
         </div>
       </div>
+      <div class="filter-bar" style="margin-top:-6px">
+        <div id="access-pills" class="pill-group" role="tablist" aria-label="网络访问方式筛选">
+          <button type="button" class="filter-pill active" data-access="all">全部网络</button>
+          <button type="button" class="filter-pill" data-access="direct">国内直连</button>
+          <button type="button" class="filter-pill" data-access="proxy">需海外网络</button>
+        </div>
+      </div>
+
+      <div id="ai-nav-grid" class="nav-grid"></div>
     </section>
 
-    <!-- Page 4: Gaming & NAT Diagnostics -->
+    <!-- Page 4: Gaming & NAT Diagnostics (Single Trigger + Detected IP Selector + CN/Global Split) -->
     <section class="page-view" data-page="gaming">
       <div class="page-head">
         <div>
           <span class="section-eyebrow">04 // GAMING LATENCY &amp; NAT DIAGNOSTICS</span>
           <h1>游戏与 NAT 检测</h1>
-          <p class="page-desc">纯浏览器免下载检测：WebRTC 多 STUN 节点 NAT 映射类型、CGNAT / 双层 NAT 诊断、路由器 WAN IP 本地对照，以及主流游戏平台与区服延迟测试。</p>
+          <p class="page-desc">点击右侧一个按钮即可完成 NAT 双阶段探测、CGNAT 诊断以及境内/境外游戏平台与区服延迟测速（纯浏览器免下载）。</p>
+        </div>
+        <div class="section-tools">
+          <button id="start-gaming-all-btn" class="btn btn-primary" type="button">一键开始游戏与 NAT 全量检测</button>
         </div>
       </div>
 
       <article class="card tool-card">
         <div class="card-head">
-          <span class="card-label">NAT 类型检测（6 个公开 STUN 节点 · 实时探测日志）</span>
-          <button id="start-nat-btn" class="btn btn-primary btn-sm" type="button">开始检测 NAT</button>
+          <span class="card-label">NAT 类型检测（双阶段：共享 Socket + 5 节点独立可达性校验）</span>
+          <span class="badge badge-info">防 RFC 8445 去重误报</span>
         </div>
-        <p class="muted-text" style="margin-top:0">
-          为保护隐私，打开页面不会自动发起 WebRTC STUN 探测；点击上方按钮后，浏览器并发向 6 个不同 IP 的公开 STUN 节点比对端口映射行为（区分锥形映射 NAT1–3 与对称型 NAT4）。
-        </p>
         <div id="nat-result" class="tool-result">
-          <div class="empty-state">待手动点击「开始检测 NAT」启动探测。</div>
+          <div class="empty-state">待点击右上角「一键开始游戏与 NAT 全量检测」启动探测（默认不自动发起 WebRTC）。</div>
         </div>
         <div class="nat-log-wrap">
           <div class="nat-log-title mono">PROTOCOL TRACE LOG</div>
@@ -804,14 +770,19 @@
 
       <article class="card tool-card" style="margin-top:16px">
         <div class="card-head">
-          <span class="card-label">CGNAT / 真公网 IPv4 诊断（纯本地比对，不上传 WAN IP）</span>
+          <span class="card-label">CGNAT / 真公网 IPv4 诊断（可选任意已探测 IP · 零上传）</span>
           <span class="badge badge-ok">零上传</span>
         </div>
         <div id="cgnat-heuristic-box" class="insights-list" style="margin-bottom:14px">
-          <div class="muted-text" style="margin:0">请先运行上方「开始检测 NAT」获取启发式分析，或在下方直接输入路由器（如 OpenWrt / 光猫）WAN 口 IPv4 地址进行 100% 确诊。</div>
+          <div class="muted-text" style="margin:0">请先运行上方一键检测获取启发式分析，或在下方选择任意已探测 IPv4 / 输入路由器 WAN 口 IP 进行比对。</div>
+        </div>
+        <div class="cgnat-ip-chips" id="cgnat-ip-chips"></div>
+        <div class="tool-input-row">
+          <select id="cgnat-ref-ip-select" class="tool-input mono" aria-label="选择已探测的 IPv4 地址"></select>
+          <button id="cgnat-inspect-selected-btn" class="btn btn-ghost btn-sm" type="button">诊断此 IP</button>
         </div>
         <div class="tool-input-row">
-          <input id="cgnat-wan-input" class="tool-input mono" type="text" placeholder="输入路由器 WAN 口 IPv4（如 100.64.12.34 或 192.168.1.2）..." />
+          <input id="cgnat-wan-input" class="tool-input mono" type="text" placeholder="可选：输入路由器 WAN 口 IPv4（如 100.64.12.34 或 192.168.1.2）做 100% 确诊..." />
           <button id="cgnat-compare-btn" class="btn btn-primary btn-sm" type="button">本地比对</button>
         </div>
         <div id="cgnat-compare-result"></div>
@@ -819,14 +790,18 @@
 
       <article class="card tool-card" style="margin-top:16px">
         <div class="card-head">
-          <span class="card-label">游戏平台与亚太/欧美区服延迟测试（预热 1 次 + 3 次中位 RTT）</span>
-          <button id="start-game-ping-btn" class="btn btn-primary btn-sm" type="button">开始测速</button>
+          <span class="card-label">游戏平台与区服延迟测试（区分境内 / 境外 · 预热 1 次 + 3 次中位 RTT）</span>
+          <div class="range-switcher" id="game-region-switcher" role="group" aria-label="游戏测速地区筛选">
+            <button type="button" class="range-btn active" data-region="all">全部</button>
+            <button type="button" class="range-btn" data-region="cn">境内</button>
+            <button type="button" class="range-btn" data-region="global">境外</button>
+          </div>
         </div>
         <p class="muted-text" style="margin-top:0">
-          注：浏览器受安全沙箱限制仅支持 HTTPS 往返延迟测试（非原生 ICMP Ping 或局内 UDP），结果非常适合用于切换节点或分流规则前后的横向对比。
+          注：浏览器受安全沙箱限制仅支持 HTTPS 往返延迟测试（非原生 ICMP Ping 或局内 UDP），结果适合切换节点或分流规则前后的横向对比。
         </p>
         <div id="game-ping-grid" class="game-ping-grid">
-          <div class="empty-state">点击右上角「开始测速」并发测试 8 个主流游戏平台与 10 个全球区服端点。</div>
+          <div class="empty-state">点击页面右上角「一键开始游戏与 NAT 全量检测」并发测试大陆与海外游戏平台及区服延迟。</div>
         </div>
       </article>
     </section>
@@ -844,6 +819,70 @@
       <div class="docs-layout">
         <aside class="card docs-sidebar" id="tutorials-sidebar" aria-label="教程目录"></aside>
         <article class="card docs-content" id="tutorials-content"></article>
+      </div>
+    </section>
+
+    <!-- Page 6: Standalone Terminal Scripts -->
+    <section class="page-view" data-page="cli">
+      <div class="page-head">
+        <div>
+          <span class="section-eyebrow">06 // TERMINAL UNLOCK CHECKER</span>
+          <h1>终端一键脚本</h1>
+          <p class="page-desc">在服务器或本机终端执行纯 Bash 检测脚本，补充浏览器跨域无法完成的真实 AI / 流媒体地区解锁探测。</p>
+        </div>
+      </div>
+
+      <div class="card cli-card cli-card-spaced">
+        <div class="cli-info">
+          <h3>一行 curl test.cqcet.vip 返回当前 IP 与中文归属地</h3>
+          <p>
+            无需安装任何脚本、无需额外参数，直接在终端运行 <code>curl test.cqcet.vip</code> 即可返回纯文本中文 IP 与归属地。
+          </p>
+          <div class="cli-mode-tabs" id="cli-myip-tabs">
+            <button type="button" class="filter-pill active" data-cmd="curl test.cqcet.vip">默认自动</button>
+            <button type="button" class="filter-pill" data-cmd="curl -4 test.cqcet.vip">仅 IPv4 (-4)</button>
+            <button type="button" class="filter-pill" data-cmd="curl -6 test.cqcet.vip">仅 IPv6 (-6)</button>
+            <button type="button" class="filter-pill" data-cmd="curl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip">双栈同时 (v4+v6)</button>
+          </div>
+        </div>
+        <div class="cli-terminal">
+          <div class="terminal-bar">
+            <span class="t-dot t-red"></span>
+            <span class="t-dot t-yellow"></span>
+            <span class="t-dot t-green"></span>
+            <span class="t-title mono">curl / plain text</span>
+            <button id="copy-cli-myip-btn" type="button" class="copy-mini-btn">复制命令</button>
+          </div>
+          <pre class="terminal-code"><code id="cli-myip-code">curl test.cqcet.vip</code></pre>
+          <div class="cli-sample-output mono"># 示例输出：当前 IP：223.5.5.5  来自于：中国 浙江 杭州  阿里云</div>
+        </div>
+      </div>
+
+      <div class="card cli-card">
+        <div class="cli-info">
+          <h3>在服务器或本机终端精准测试 IPv4 / IPv6、AI 与流媒体解锁</h3>
+          <p>
+            仓库根目录已内置轻量免 Root Bash 脚本 <code>check.sh</code>，支持 Linux / macOS，自动检测 IPv4 / IPv6 出口一致性、9 个主流 AI 平台（ChatGPT、Gemini、Claude、Grok、Muse、GitHub、Qwen、DeepSeek、Kimi）以及 6 个海外流媒体/工具（Netflix、Disney+、YouTube、TikTok、Copilot、Perplexity）解锁状态。
+          </p>
+          <div class="cli-mode-tabs" id="cli-mode-tabs">
+            <button type="button" class="filter-pill active" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh)">全量 (AI+流媒体)</button>
+            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -A">仅 AI (-A)</button>
+            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -S">仅流媒体 (-S)</button>
+            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -M 4">仅 IPv4 (-M 4)</button>
+            <button type="button" class="filter-pill" data-cmd="bash <(curl -Ls https://www.cqcet.vip/check.sh) -M 6">仅 IPv6 (-M 6)</button>
+            <button type="button" class="filter-pill" data-cmd="bash ./check.sh">本地运行 (./check.sh)</button>
+          </div>
+        </div>
+        <div class="cli-terminal">
+          <div class="terminal-bar">
+            <span class="t-dot t-red"></span>
+            <span class="t-dot t-yellow"></span>
+            <span class="t-dot t-green"></span>
+            <span class="t-title mono">zsh / bash</span>
+            <button id="copy-cli-btn" type="button" class="copy-mini-btn">复制命令</button>
+          </div>
+          <pre class="terminal-code"><code id="cli-command-code">bash &lt;(curl -Ls https://www.cqcet.vip/check.sh)</code></pre>
+        </div>
       </div>
     </section>
   </main>
@@ -869,6 +908,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261230d"></script>
+  <script data-cfasync="false" type="module" src="./assets/js/app.js?v=20261231a"></script>
 </body>
 </html>
