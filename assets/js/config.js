@@ -17,6 +17,7 @@ export const SAME_ORIGIN_API = {
   TURNSTILE_VERIFY: "/api/turnstile-verify",
   DIG: "/api/dig",
   RDAP: "/api/rdap",
+  HTTPS_CHECK: "/api/https-check",
   ASN: "/api/asn",
 };
 

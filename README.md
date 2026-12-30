@@ -11,14 +11,15 @@
 
 ## 能做什么
 
-- **多视图切换与自动换肤**：顶部导航保留 5 个主入口——首个为**可折叠下拉菜单**（整合 `IP 双栈检测` 与 `网络工具箱`），其余为 `状态监控`、`AI 导航`、`实用教程`、`终端脚本`；默认按本地时间（`06:00–18:59` 浅色 / `19:00–05:59` 黑夜）自动切换主题，也支持手动锁定。
+- **多视图切换与自动换肤**：顶部导航按场景分为 5 大检测分类 + 文档：**`基础网络检测`**（`#/ip`）、**`深度网络检测`**（`#/tools`）、**`AI 检测`**（`#/ai`，整合导航与终端脚本）、**`游戏 & NAT`**（`#/gaming`）、**`状态监测`**（`#/status`）以及 **`实用教程`**（`#/tutorials`）；旧链接 `#/nav` 与 `#/cli` 自动兼容跳转。默认按本地时间（`06:00–18:59` 浅色 / `19:00–05:59` 黑夜）自动切换主题，也支持手动锁定。
 - **隐私优先的双栈 IP 与环境自检（`#/ip`）**：默认不自动获取或展示任何 IP，需手动点击触发；顶部提供「隐藏所有 IP / 隐藏境内信息」截图模糊开关；整齐 6 宫格展示 AI 环境评分、海外 IPv4 / IPv6、境内直连 IPv4 / IPv6、浏览器环境与 WebRTC 多地址探测（已过滤 `0.0.0.0` / `::` 占位符）及 Cloudflare 边缘风控信息；新增**综合发现（跨项交叉诊断）**与 **IPv4 vs IPv6 速度对比**（支持 3 次中位）。
 - **本地设备与浏览器面板**：页面打开即纯本地读取（不暴露 IP），展示操作系统、浏览器、语言、本地时区、屏幕、网络类型及在线 / 安全上下文 / Cookie / 请勿追踪状态，并支持展开 40+ 项浏览器指纹与伪装/自动化自查（含边缘 TLS/HTTP/RTT）。
-- **网络工具箱（`#/tools`）**：
+- **深度网络检测（`#/tools`）**：
   - **IP 质量与 `/24` C 段热力图**：任意 IP 质量查询，配合 **GitHub Actions + 免费 Cloudflare Workers KV** 每日同步 6 大公开黑名单（IPsum / Spamhaus / Tor / VPN / 机房 / FireHOL，免绑卡、0 扣费），渲染 16×16 `/24` 邻居热力图；内置 **Cloudflare Turnstile 人机验证实测**。
-  - **域名透视**：并发向 Cloudflare、Google、阿里 AliDNS、腾讯 DNSPod 比对解析一致性，检查 DNSSEC、SPF/DMARC 与 RDAP 注册信息。
+  - **域名与 HTTPS 体检**：并发向 Cloudflare、Google、阿里 AliDNS、腾讯 DNSPod 比对解析一致性，检查 DNSSEC、SPF/DMARC、RDAP 注册信息，以及 **HTTP→HTTPS 重定向、6 大安全响应头、HTTP/3 与最近证书（`crt.sh`）**。
   - **DoH DNS 测速**：浏览器实测 9 家国内外公共 DoH（预热 1 次 + 3 次中位）及 DNSSEC 支持。
   - **ASN 与 CIDR 工具**：基于 RIPEstat 查询单 IP / 单 ASN 归属与宣告前缀（不做全网榜单），并提供纯本地 IPv4 / IPv6 **CIDR 前缀合并聚合器**。
+- **游戏与 NAT 检测（`#/gaming`）**：纯浏览器免下载——手动触发 6 个公开 STUN 节点比对映射端口（区分锥形映射 NAT1–3 与对称型 NAT4，附实时探测日志与 PS5/Xbox/Switch 对照表），内置 CGNAT 启发式诊断 + 路由器 WAN IP 纯本地比对，以及 8 个主流游戏平台 + 10 个亚太/欧美区服 3 次中位 HTTPS 延迟测试。
 - **中美双栈多源测速、DNS 泄露与终端视图**：内置 2 个中国源（樱花落、DDNSPod）+ 2 个美国/海外源（Cloudflare、ident.me）各自并发测 IPv4 + IPv6 归属地与耗时；支持随机子域名 DNS 泄露检测、全中文终端汇总视图（可一键复制），以及一键跳转 Scamalytics / BGP Toolkit / Whoer / Ping0.cc 深度检测。
 - **AI 官方状态与分区域连通测速（`#/status`）**：按 `OpenAI → Claude → Gemini → Grok → Muse → GitHub → Cloudflare → Qwen → DeepSeek → Kimi` 顺序展示官方状态与 24 小时 / 60 分钟时间轴（其中 Muse / DeepSeek / Qwen 受限于官方未开放公共历史 JSON 或跨域/超时策略，展示实时可达性或官网直达），右侧按「中国大陆（境内）/ 海外（境外）」分组实测 3 次平均 RTT（含 Muse），两侧均支持即时搜索过滤。
 - **AI 网站导航与实用教程（`#/nav`、`#/tutorials`）**：收录 28 个常用站点（含 Muse，支持搜索与直连/海外筛选）及左侧默认折叠的实用教程与 AI 安全专栏。
@@ -46,7 +47,7 @@ python3 scripts/sync_ip_lists.py --dry-run
 python3 scripts/build_tutorials.py
 ```
 
-> **可选增强（均免费、免绑卡）**：将 [cloudflare-worker/worker.js](./cloudflare-worker/worker.js) 部署到 Cloudflare Worker（提供 `/api/ip`、`/api/ip-geo`、`/api/myip`、`/api/status`、`/api/ip-quality`、`/api/turnstile-*`、`/api/dig`、`/api/rdap`、`/api/asn` 与 `test.cqcet.vip/*` 路由）。绑定免费 Workers KV（`IP_LIST_KV`）并配置 GitHub Secrets（`CF_ACCOUNT_ID` / `CF_KV_NAMESPACE_ID` / `CF_KV_API_TOKEN`）即可启用每日黑名单同步与 `/24` C 段热力图；配置 `TURNSTILE_SITEKEY` + `TURNSTILE_SECRET` 即可启用 Cloudflare 人机验证实测。
+> **可选增强（均免费、免绑卡）**：将 [cloudflare-worker/worker.js](./cloudflare-worker/worker.js) 部署到 Cloudflare Worker（提供 `/api/ip`、`/api/ip-geo`、`/api/myip`、`/api/status`、`/api/ip-quality`、`/api/turnstile-*`、`/api/dig`、`/api/rdap`、`/api/https-check`、`/api/asn` 与 `test.cqcet.vip/*` 路由）。绑定免费 Workers KV（`IP_LIST_KV`）并配置 GitHub Secrets（`CF_ACCOUNT_ID` / `CF_KV_NAMESPACE_ID` / `CF_KV_API_TOKEN`）即可启用每日黑名单同步与 `/24` C 段热力图；配置 `TURNSTILE_SITEKEY` + `TURNSTILE_SECRET` 即可启用 Cloudflare 人机验证实测。
 
 ## 来源与致谢
 

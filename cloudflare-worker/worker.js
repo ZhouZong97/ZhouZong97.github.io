@@ -12,6 +12,7 @@
  *   POST /api/turnstile-verify  -> Canonical Cloudflare Turnstile Siteverify endpoint
  *   GET  /api/dig?domain=...    -> Multi-DoH DNS consistency, DNSSEC, SPF/DMARC check
  *   GET  /api/rdap?domain=...   -> Cached IANA RDAP registration lookup
+ *   GET  /api/https-check?domain=... -> HTTP->HTTPS redirect, 6 security headers, HTTP/3 & optional crt.sh cert
  *   GET  /api/asn?q=...         -> Cached RIPEstat IP/ASN overview, neighbours & announced prefixes
  *   GET  https?://test.cqcet.vip/ -> Plain-text Chinese IP + geolocation (curl test.cqcet.vip)
  *
@@ -1357,6 +1358,168 @@ async function handleAsn(request, ctx) {
   return jsonResponse(request, payload, 200, { "Cache-Control": "public, max-age=21600" });
 }
 
+/* ---------------- HTTPS Redirect & Security Headers Check ---------------- */
+
+function parseHstsHeader(raw) {
+  if (!raw) return null;
+  const maxAgeMatch = raw.match(/max-age=(\d+)/i);
+  return {
+    raw,
+    maxAge: maxAgeMatch ? Number(maxAgeMatch[1]) : 0,
+    includeSubDomains: /includeSubDomains/i.test(raw),
+    preload: /preload/i.test(raw),
+  };
+}
+
+async function fetchWithTimeout(url, init = {}, timeoutMs = 5500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handleHttpsCheck(request, ctx) {
+  const url = new URL(request.url);
+  const domain = normalizeDomainInput(url.searchParams.get("domain") || "");
+  if (!domain) {
+    return jsonResponse(request, { ok: false, error: "请输入有效域名" }, 400);
+  }
+
+  const cache = caches.default;
+  const cacheKey = new Request(`https://ai-radar-internal.local/api/https-check-v1/${encodeURIComponent(domain)}`);
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    return jsonResponse(request, await cached.json(), 200, { "Cache-Control": "public, max-age=120" });
+  }
+
+  const ua = "Mozilla/5.0 (compatible; AI-Radar-HTTPS-Check/1.0)";
+
+  const httpTask = (async () => {
+    try {
+      const res = await fetchWithTimeout(
+        `http://${domain}/`,
+        { method: "HEAD", redirect: "manual", headers: { "User-Agent": ua } },
+        5000
+      );
+      const loc = res.headers.get("location") || "";
+      const isRedirect = [301, 302, 307, 308].includes(res.status);
+      return {
+        httpStatus: res.status,
+        httpRedirectLocation: loc,
+        redirectsToHttps: Boolean(isRedirect && /^https:\/\//i.test(loc)),
+      };
+    } catch {
+      return { httpStatus: 0, httpRedirectLocation: "", redirectsToHttps: false };
+    }
+  })();
+
+  const httpsTask = (async () => {
+    const t0 = Date.now();
+    try {
+      let res = await fetchWithTimeout(
+        `https://${domain}/`,
+        { method: "HEAD", redirect: "follow", headers: { "User-Agent": ua } },
+        6500
+      );
+      if (res.status === 405) {
+        res = await fetchWithTimeout(
+          `https://${domain}/`,
+          { method: "GET", redirect: "follow", headers: { "User-Agent": ua } },
+          6500
+        );
+      }
+      const rttMs = Math.max(1, Date.now() - t0);
+      const altSvc = res.headers.get("alt-svc") || "";
+      const hstsRaw = res.headers.get("strict-transport-security") || "";
+      return {
+        httpsOk: true,
+        httpsStatus: res.status,
+        finalUrl: res.url || `https://${domain}/`,
+        rttMs,
+        headers: {
+          hsts: parseHstsHeader(hstsRaw),
+          csp: res.headers.get("content-security-policy") || "",
+          xFrame: res.headers.get("x-frame-options") || "",
+          xContentType: res.headers.get("x-content-type-options") || "",
+          referrerPolicy: res.headers.get("referrer-policy") || "",
+          permissionsPolicy: res.headers.get("permissions-policy") || "",
+          altSvc,
+          supportsH3: /h3(?:-\d+)?=/i.test(altSvc),
+          server: res.headers.get("server") || "",
+          cfRay: res.headers.get("cf-ray") || "",
+          via: res.headers.get("via") || "",
+        },
+      };
+    } catch {
+      return { httpsOk: false, httpsStatus: 0, finalUrl: "", rttMs: 0, headers: {} };
+    }
+  })();
+
+  const certTask = (async () => {
+    const data = await fetchJsonSafe(
+      `https://crt.sh/?q=${encodeURIComponent(domain)}&output=json`,
+      { "User-Agent": ua },
+      3500
+    );
+    if (!Array.isArray(data) || !data.length) return null;
+    const sorted = [...data].sort((a, b) => String(b.not_after || "").localeCompare(String(a.not_after || "")));
+    const latest = sorted[0];
+    if (!latest) return null;
+    const cnMatch = String(latest.issuer_name || "").match(/O=([^,]+)/i) || String(latest.issuer_name || "").match(/CN=([^,]+)/i);
+    return {
+      issuer: cnMatch ? cnMatch[1].trim() : String(latest.issuer_name || ""),
+      notBefore: String(latest.not_before || ""),
+      notAfter: String(latest.not_after || ""),
+      commonName: String(latest.common_name || domain),
+    };
+  })();
+
+  const [httpInfo, httpsInfo, cert] = await Promise.all([httpTask, httpsTask, certTask]);
+
+  let score = 0;
+  const h = httpsInfo.headers || {};
+  if (httpsInfo.httpsOk) score += 30;
+  if (httpInfo.redirectsToHttps) score += 15;
+  if (h.hsts?.raw) {
+    score += 15;
+    if (h.hsts.maxAge >= 31536000) score += 5;
+  }
+  if (h.csp) score += 10;
+  if (/nosniff/i.test(h.xContentType || "")) score += 8;
+  if (h.xFrame || /frame-ancestors/i.test(h.csp || "")) score += 7;
+  if (h.referrerPolicy) score += 5;
+  if (h.permissionsPolicy) score += 5;
+  score = Math.min(100, score);
+
+  const grade =
+    score >= 95 ? "A+" : score >= 85 ? "A" : score >= 70 ? "B" : score >= 55 ? "C" : score >= 40 ? "D" : "F";
+
+  const payload = {
+    ok: true,
+    domain,
+    updatedAt: new Date().toISOString(),
+    grade,
+    score,
+    ...httpInfo,
+    ...httpsInfo,
+    cert,
+  };
+
+  ctx.waitUntil(
+    cache.put(
+      cacheKey,
+      new Response(JSON.stringify(payload), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=120" },
+      })
+    )
+  );
+
+  return jsonResponse(request, payload, 200, { "Cache-Control": "public, max-age=120" });
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
@@ -1396,6 +1559,8 @@ export default {
         return handleDig(request, ctx);
       case "/api/rdap":
         return handleRdap(request, ctx);
+      case "/api/https-check":
+        return handleHttpsCheck(request, ctx);
       case "/api/asn":
         return handleAsn(request, ctx);
       default:

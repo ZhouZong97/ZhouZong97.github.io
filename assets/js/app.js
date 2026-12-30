@@ -10,24 +10,25 @@ import {
   runIpDiagnostics,
   runMultiSourceIpChecks,
   runV4V6SpeedComparison,
-} from "./ip-check.js?v=20261230c";
+} from "./ip-check.js?v=20261230d";
 import {
   initProbeRegionSwitcher,
   initStatusRangeSwitcher,
   initStatusSearchControls,
   runAiStatusChecks,
-} from "./ai-status.js?v=20261230c";
-import { initAiNavigation } from "./nav.js?v=20261230c";
-import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261230c";
-import { activateToolTab, initToolsPage } from "./tools.js?v=20261230c";
+} from "./ai-status.js?v=20261230d";
+import { initAiNavigation } from "./nav.js?v=20261230d";
+import { initTutorials, selectTutorialById } from "./tutorials.js?v=20261230d";
+import { activateToolTab, initToolsPage } from "./tools.js?v=20261230d";
+import { initGamingNatPage } from "./gaming-nat.js?v=20261230d";
 
 const ROUTES = {
-  ip: "AI Radar · IPv4/IPv6 双栈与环境检测",
-  tools: "AI Radar · 网络工具箱（IP 质量 / 域名透视 / DoH / ASN）",
-  status: "AI Radar · AI 状态监控与 3次均速测速",
-  nav: "AI Radar · 各大 AI 网站导航",
+  ip: "AI Radar · 基础网络检测（IPv4/IPv6 双栈与环境）",
+  tools: "AI Radar · 深度网络检测（IP 质量 / 域名与 HTTPS / DoH / ASN）",
+  ai: "AI Radar · AI 检测与导航",
+  gaming: "AI Radar · 游戏延迟与 NAT / CGNAT 检测",
+  status: "AI Radar · AI 状态监测与 3次均速测速",
   tutorials: "AI Radar · 实用小教程与网站说明",
-  cli: "AI Radar · 终端一键脚本",
 };
 
 const PLACEHOLDER_TEXTS = new Set(["", "--", "正在检测...", "正在探测...", "待手动检测", "未检测"]);
@@ -63,45 +64,39 @@ async function copyText(text) {
   }
 }
 
+function activateAiTab(tabName, { syncHash = false } = {}) {
+  const target = tabName === "cli" ? "cli" : "nav";
+  document.querySelectorAll("[data-ai-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.aiTab === target);
+  });
+  document.querySelectorAll("[data-ai-panel]").forEach((panel) => {
+    panel.classList.toggle("active", panel.dataset.aiPanel === target);
+  });
+  if (syncHash) {
+    const hash = `#/ai/${target}`;
+    if (window.location.hash !== hash) {
+      history.replaceState(null, "", hash);
+    }
+  }
+}
+
+function initAiTabs() {
+  document.querySelectorAll("[data-ai-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => activateAiTab(btn.dataset.aiTab, { syncHash: true }));
+  });
+}
+
 function parseRouteFromHash() {
   const cleaned = (window.location.hash || "").replace(/^#\/?/, "").trim();
   const [rawRoute = "", subId = ""] = cleaned.split("/");
   const route = rawRoute.toLowerCase();
+  // Backward-compatible aliases for legacy bookmarks
+  if (route === "nav") return { route: "ai", subId: "nav" };
+  if (route === "cli") return { route: "ai", subId: "cli" };
   return {
     route: Object.prototype.hasOwnProperty.call(ROUTES, route) ? route : "ip",
     subId: decodeURIComponent(subId),
   };
-}
-
-function closeNavDropdown() {
-  const dropdown = document.getElementById("nav-net-dropdown");
-  const toggle = document.getElementById("nav-net-toggle");
-  if (dropdown) dropdown.classList.remove("open");
-  if (toggle) toggle.setAttribute("aria-expanded", "false");
-}
-
-function initNavDropdown() {
-  const dropdown = document.getElementById("nav-net-dropdown");
-  const toggle = document.getElementById("nav-net-toggle");
-  if (!dropdown || !toggle) return;
-
-  toggle.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const isOpen = dropdown.classList.toggle("open");
-    toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
-  });
-
-  document.addEventListener("click", (e) => {
-    if (!dropdown.contains(e.target)) {
-      closeNavDropdown();
-    }
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      closeNavDropdown();
-    }
-  });
 }
 
 function activateRoute(route, updateHash = false, subId = "") {
@@ -115,17 +110,6 @@ function activateRoute(route, updateHash = false, subId = "") {
     link.classList.toggle("active", link.dataset.route === validRoute);
   });
 
-  const netToggle = document.getElementById("nav-net-toggle");
-  const netLabel = document.getElementById("nav-net-label");
-  if (netToggle) {
-    netToggle.classList.toggle("active", validRoute === "ip" || validRoute === "tools");
-  }
-  if (netLabel) {
-    netLabel.textContent =
-      validRoute === "ip" ? "IP 双栈检测" : validRoute === "tools" ? "网络工具箱" : "网络检测";
-  }
-  closeNavDropdown();
-
   document.title = ROUTES[validRoute];
 
   if (validRoute === "tutorials" && subId) {
@@ -134,9 +118,12 @@ function activateRoute(route, updateHash = false, subId = "") {
   if (validRoute === "tools" && subId) {
     activateToolTab(subId, { syncHash: false });
   }
+  if (validRoute === "ai" && subId) {
+    activateAiTab(subId, { syncHash: false });
+  }
 
   const targetHash =
-    (validRoute === "tutorials" || validRoute === "tools") && subId
+    (validRoute === "tutorials" || validRoute === "tools" || validRoute === "ai") && subId
       ? `#/${validRoute}/${encodeURIComponent(subId)}`
       : `#/${validRoute}`;
 
@@ -210,13 +197,14 @@ function initCopyButtons() {
 
 function bootstrap() {
   initThemeController();
-  initNavDropdown();
+  initAiTabs();
   const initialRoute = initRouter();
   initPrivacyControls();
   initDeviceBrowserInfo();
   initFingerprintPanel();
   initDeepLinkControls();
   initToolsPage(copyText, showToast, getLatestDetectedIps);
+  initGamingNatPage(getLatestDetectedIps, showToast);
   initStatusRangeSwitcher();
   initProbeRegionSwitcher();
   initStatusSearchControls();

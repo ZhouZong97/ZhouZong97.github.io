@@ -26,7 +26,7 @@
     {
       "heading": "三、部署可选 Cloudflare Worker（零密钥泄漏扩展）",
       "bullets": [
-        "Worker 现提供：/api/ip（边缘信息与可选风控）、/api/ip-geo（中文归属地缓存）、/api/myip（纯文本中文 IP）、/api/status（10 个官方状态聚合）、/api/ip-quality（KV 黑名单与 /24 热力图）、/api/turnstile-config & /api/turnstile-verify（人机验证实测）、/api/dig & /api/rdap（域名透视）、/api/asn（RIPEstat ASN 查询）。",
+        "Worker 现提供：/api/ip（边缘信息与可选风控）、/api/ip-geo（中文归属地缓存）、/api/myip（纯文本中文 IP）、/api/status（10 个官方状态聚合）、/api/ip-quality（KV 黑名单与 /24 热力图）、/api/turnstile-config & /api/turnstile-verify（人机验证实测）、/api/dig & /api/rdap & /api/https-check（域名与 HTTPS 安全体检）、/api/asn（RIPEstat ASN 查询）。",
         "在 Cloudflare Workers 和 Pages 部署 api Worker，粘贴仓库 cloudflare-worker/worker.js 内容并点击 Deploy。",
         "（完整免费版 KV 黑名单）在 Cloudflare Storage & Databases -> KV 创建免费命名空间并绑定到 Worker 变量名 IP_LIST_KV（免绑卡、0 扣费）；在 GitHub 仓库 Settings -> Secrets and variables -> Actions 添加 CF_ACCOUNT_ID、CF_KV_NAMESPACE_ID、CF_KV_API_TOKEN，即可由 .github/workflows/sync-ip-lists.yml 每日自动同步 6 大公开名单。",
         "（可选 Turnstile 实测）在 Cloudflare Turnstile 免费创建 Widget（域名填 www.cqcet.vip），在 Worker 设置普通变量 TURNSTILE_SITEKEY 与加密 Secret TURNSTILE_SECRET（可选 TURNSTILE_HOSTNAMES，默认 www.cqcet.vip,cqcet.vip）。",

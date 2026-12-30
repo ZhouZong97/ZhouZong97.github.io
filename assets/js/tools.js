@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261230c";
-import { mergeCidrs } from "./cidr.js?v=20261230c";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261230d";
+import { mergeCidrs } from "./cidr.js?v=20261230d";
 
 const TOOL_TABS = new Set(["ip-quality", "dig", "dns", "asn"]);
 
@@ -409,11 +409,12 @@ async function runDomainDig() {
   const checkedTypes = Array.from(document.querySelectorAll(".dig-type-cb:checked")).map((cb) => cb.value);
   const typesQuery = checkedTypes.length ? checkedTypes.join(",") : "A,AAAA,CNAME,MX,NS,TXT,CAA,SOA";
 
-  resultEl.innerHTML = `<div class="empty-state">正在并发查询多源 DoH 与 RDAP 注册信息...</div>`;
+  resultEl.innerHTML = `<div class="empty-state">正在并发查询多源 DoH、RDAP 注册信息与 HTTPS 安全响应头...</div>`;
 
-  const [digRes, rdapRes] = await Promise.allSettled([
+  const [digRes, rdapRes, httpsRes] = await Promise.allSettled([
     fetchJsonWithTimeout(`${SAME_ORIGIN_API.DIG}?domain=${encodeURIComponent(domain)}&types=${encodeURIComponent(typesQuery)}`, 12000),
     fetchJsonWithTimeout(`${SAME_ORIGIN_API.RDAP}?domain=${encodeURIComponent(domain)}`, 12000),
+    fetchJsonWithTimeout(`${SAME_ORIGIN_API.HTTPS_CHECK}?domain=${encodeURIComponent(domain)}`, 12000),
   ]);
 
   if (digRes.status !== "fulfilled" || !digRes.value?.ok) {
@@ -424,6 +425,7 @@ async function runDomainDig() {
 
   const dig = digRes.value;
   const rdap = rdapRes.status === "fulfilled" ? rdapRes.value : null;
+  const httpsCheck = httpsRes.status === "fulfilled" && httpsRes.value?.ok ? httpsRes.value : null;
 
   const gradeCls = dig.grade === "A+" || dig.grade === "A" ? "ok" : dig.grade === "B" ? "info" : "warn";
   const renderConsRows = (list) =>
@@ -483,6 +485,64 @@ async function runDomainDig() {
     rdapHtml = `<div class="card tool-subcard"><div class="card-head"><span class="card-label">RDAP 注册信息</span><span class="badge badge-neutral">不可用</span></div><p class="muted-text" style="margin:0">${escapeHtml(rdap?.message || "该后缀暂未提供公开 RDAP 接口或查询超时")}</p></div>`;
   }
 
+  let httpsHtml = "";
+  if (httpsCheck) {
+    const hGradeCls =
+      httpsCheck.grade === "A+" || httpsCheck.grade === "A"
+        ? "ok"
+        : httpsCheck.grade === "B" || httpsCheck.grade === "C"
+          ? "info"
+          : "warn";
+    const hdrRow = (name, ok, val) => `
+      <tr>
+        <td class="mono">${escapeHtml(name)}</td>
+        <td><span class="badge badge-${ok ? "ok" : "neutral"}">${ok ? "已配置" : "缺失"}</span></td>
+        <td class="mono" style="word-break:break-all">${escapeHtml(val || "--")}</td>
+      </tr>`;
+    const h = httpsCheck.headers || {};
+    const certHtml = httpsCheck.cert
+      ? `<div><dt>最近证书 (crt.sh)</dt><dd class="mono">${escapeHtml(httpsCheck.cert.issuer || "--")} · 至 ${escapeHtml((httpsCheck.cert.notAfter || "").slice(0, 10) || "--")}</dd></div>`
+      : "";
+    httpsHtml = `
+      <div class="card tool-subcard" style="margin-top:14px">
+        <div class="card-head">
+          <span class="card-label">HTTPS 安全响应头与重定向体检</span>
+          <span class="badge badge-${hGradeCls}">等级 ${escapeHtml(httpsCheck.grade)} · ${httpsCheck.score}/100</span>
+        </div>
+        <dl class="kv-list" style="margin-bottom:10px">
+          <div><dt>HTTP → HTTPS</dt><dd>${httpsCheck.redirectsToHttps ? `✓ 自动跳转 (HTTP ${httpsCheck.httpStatus})` : `未强制跳转 (HTTP ${httpsCheck.httpStatus || "超时"})`}</dd></div>
+          <div><dt>HTTPS 响应</dt><dd class="mono">${httpsCheck.httpsOk ? `HTTP ${httpsCheck.httpsStatus} · ${httpsCheck.rttMs} ms` : "连接失败 / 超时"}</dd></div>
+          <div><dt>HTTP/3 (Alt-Svc)</dt><dd>${h.supportsH3 ? "✓ 支持 h3" : "未通告 h3"}</dd></div>
+          <div><dt>Server / CDN</dt><dd class="mono">${escapeHtml([h.server, h.cfRay ? "Cloudflare" : ""].filter(Boolean).join(" · ") || "--")}</dd></div>
+          ${certHtml}
+        </dl>
+        <div class="doc-table-wrap">
+          <table class="doc-table">
+            <thead><tr><th>安全响应头</th><th>状态</th><th>当前值</th></tr></thead>
+            <tbody>
+              ${hdrRow("Strict-Transport-Security", Boolean(h.hsts?.raw), h.hsts?.raw)}
+              ${hdrRow("Content-Security-Policy", Boolean(h.csp), h.csp ? `${h.csp.slice(0, 120)}${h.csp.length > 120 ? "..." : ""}` : "")}
+              ${hdrRow("X-Frame-Options", Boolean(h.xFrame), h.xFrame)}
+              ${hdrRow("X-Content-Type-Options", Boolean(h.xContentType), h.xContentType)}
+              ${hdrRow("Referrer-Policy", Boolean(h.referrerPolicy), h.referrerPolicy)}
+              ${hdrRow("Permissions-Policy", Boolean(h.permissionsPolicy), h.permissionsPolicy ? `${h.permissionsPolicy.slice(0, 120)}${h.permissionsPolicy.length > 120 ? "..." : ""}` : "")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } else {
+    httpsHtml = `
+      <div class="card tool-subcard" style="margin-top:14px">
+        <div class="card-head">
+          <span class="card-label">HTTPS 安全响应头与重定向体检</span>
+          <span class="badge badge-neutral">待更新 Worker</span>
+        </div>
+        <p class="muted-text" style="margin:0">Worker 尚未更新部署新版 <code>cloudflare-worker/worker.js</code>（新增 <code>/api/https-check</code>），部署后自动显示重定向链路、HTTP/3 与 6 大安全响应头评分。</p>
+      </div>
+    `;
+  }
+
   resultEl.innerHTML = `
     <div class="iq-summary-grid">
       <div class="card tool-subcard">
@@ -501,6 +561,7 @@ async function runDomainDig() {
       </div>
       ${rdapHtml}
     </div>
+    ${httpsHtml}
 
     <div class="card tool-subcard" style="margin-top:14px">
       <div class="card-head"><span class="card-label">多源 DoH 解析一致性对照（A 记录）</span></div>
