@@ -17,7 +17,7 @@
   - **环境深度与画像**：IPv4 vs IPv6 速度对比、40+ 项详细浏览器画像与伪装自查、以及 Scamalytics / BGP Toolkit / Whoer / Ping0.cc 四个第三方快捷入口。
   - **IP 质量与 `/24` C 段热力图**：任意 IP 质量查询（支持一键点击填入所有已探测的境内外 IPv4 / IPv6，海外流媒体预判按国家/地区识别），配合 **GitHub Actions + 免费 Cloudflare Workers KV** 每日同步 6 大公开黑名单，渲染**平铺全宽 32×8 `/24` 邻居热力图**；内置 **Cloudflare Turnstile 人机验证实测**（拆分展示「人机挑战」与「服务端验签」耗时）。
   - **域名与 HTTPS 体检**：并发向 Cloudflare、Google、阿里 AliDNS、腾讯 DNSPod 比对解析一致性，检查 DNSSEC、SPF/DMARC、RDAP 注册信息，以及 **HTTP→HTTPS 重定向、6 大安全响应头、HTTP/3 与最近证书（`crt.sh`）**。
-  - **DoH DNS 测速**：浏览器实测 9 家国内外公共 DoH（预热 1 次 + 3 次中位）及 DNSSEC 支持。
+  - **DoH DNS 测速**：浏览器实测 8 家国内外公共 DoH（预热 1 次 + 3 次中位）及 DNSSEC 支持。
 - **AI 检测（`#/ai`）**：集中展示 **AI 环境可用度评分**（0–100 仪表盘 + ChatGPT/Gemini/Claude 可用提示）、**AI 访问关键环境速览**（海外主力 IPv4/IPv6、境内直连对照、DNS 泄露、WebRTC 3 行风险评估、时区/语言两行对照、Cloudflare 边缘观测）、**边缘安全与深度风控检测**及**跨项综合发现**。
 - **AI 导航（`#/nav`）**：独立顶层页面，收录 28 个常用 AI 网站（含 Muse），支持按分类、关键词与「国内直连 / 需海外网络」筛选。
 - **游戏与 NAT 检测（`#/gaming`）**：右上角**一键触发全部检测**——双阶段 WebRTC STUN 探测（共享 Socket + 4 节点独立可达性校验）判定锥形映射（NAT1–3）与对称型（NAT4），以及**区分「中国大陆（境内）」与「海外（境外）」的游戏平台和区服延迟测速**。

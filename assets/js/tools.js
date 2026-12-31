@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231h";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231i";
 
 const TOOL_TABS = new Set(["env-deep", "ip-quality", "dig", "dns"]);
 const STREAMING_BLOCKED_CC = new Set(["CN", "RU", "KP", "IR", "SY", "CU", "BY"]);
@@ -57,14 +57,6 @@ const DOH_ENDPOINTS = [
     dohUrl: "https://dns.google/dns-query",
     corsJson: true,
     accept: "application/json",
-  },
-  {
-    key: "quad9",
-    name: "Quad9",
-    region: "global",
-    url: "https://dns.quad9.net/dns-query",
-    dohUrl: "https://dns.quad9.net/dns-query",
-    corsJson: false,
   },
   {
     key: "adguard",
