@@ -17,7 +17,7 @@
         "彻底接管：在代理工具中开启 IPv6 代理/接管，或切换至支持原生 IPv6 出口的节点。",
         "屏蔽降级：若节点不支持 IPv6，可在系统网络设置或代理分流规则中关闭 IPv6。"
       ],
-      "code": "# 单独测试 IPv4 或 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台一行同时查看 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4）\ncurl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip"
+      "code": "# 单独测试 IPv4 或 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台一行同时查看 IPv4 + IPv6（各自 3 秒超时互不卡死）\ncurl -4 -s -m 3 test.cqcet.vip -: -6 -s -m 3 test.cqcet.vip"
     },
     {
       "heading": "二、住宅 IP vs 机房 IDC IP 与纯净度判断",

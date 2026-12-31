@@ -35,8 +35,8 @@ python3 -m http.server 8765 --bind 127.0.0.1
 # 终端一行查 IP 与中文归属地（无需安装任何脚本）
 curl test.cqcet.vip
 
-# 跨平台同时查 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4；Win PowerShell 把 curl 改为 curl.exe）
-curl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip
+# 跨平台同时查 IPv4 + IPv6（无 IPv6 或 IPv4 超时时 3 秒自动切换；Win PowerShell 把 curl 改为 curl.exe）
+curl -4 -s -m 3 test.cqcet.vip -: -6 -s -m 3 test.cqcet.vip
 
 # 终端 AI 与流媒体地区解锁检测（支持 -M 4 / -M 6 / -A / -S；14 AI/开发 + 6 流媒体）
 bash <(curl -Ls https://www.cqcet.vip/check.sh)

@@ -1,4 +1,4 @@
-import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231g";
+import { escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231h";
 
 const TOOL_TABS = new Set(["env-deep", "ip-quality", "dig", "dns"]);
 const STREAMING_BLOCKED_CC = new Set(["CN", "RU", "KP", "IR", "SY", "CU", "BY"]);
@@ -62,7 +62,7 @@ const DOH_ENDPOINTS = [
     key: "quad9",
     name: "Quad9",
     region: "global",
-    url: "https://dns.quad9.net:5053/dns-query",
+    url: "https://dns.quad9.net/dns-query",
     dohUrl: "https://dns.quad9.net/dns-query",
     corsJson: false,
   },
@@ -98,6 +98,7 @@ let getAllDetectedIpsFn = () => [];
 let triggerDetectFn = () => {};
 
 let activeToolTab = "env-deep";
+let latestDohResults = [];
 let turnstileWidgetId = null;
 let turnstileScriptPromise = null;
 let turnstileStartMs = 0;
@@ -591,12 +592,24 @@ async function runDomainDig() {
 
 /* ---------------- 4. DoH Public DNS Benchmark ---------------- */
 
+async function runDohWithConcurrency(items, limit, worker) {
+  const arr = Array.from(items);
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(limit, arr.length) }, async () => {
+    while (cursor < arr.length) {
+      const idx = cursor++;
+      await worker(arr[idx], idx);
+    }
+  });
+  await Promise.all(runners);
+}
+
 async function probeSingleDoh(ep) {
   const sendOne = async () => {
     const q = `r${randomHex(8)}.example.com`;
     const url = `${ep.url}?name=${q}&type=A`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3800);
+    const timer = setTimeout(() => controller.abort(), 5000);
     const t0 = performance.now();
     try {
       if (ep.corsJson) {
@@ -617,11 +630,11 @@ async function probeSingleDoh(ep) {
     }
   };
 
-  // 1 warmup request (excluded from median)
+  // Warmup attempt (failure does not abort sampling)
   try {
     await sendOne();
   } catch {
-    return { ...ep, ok: false, rtt: null, ad: null };
+    // continue into measurement samples
   }
 
   const samples = [];
@@ -635,37 +648,41 @@ async function probeSingleDoh(ep) {
       // ignore individual timeout
     }
   }
-  if (!samples.length) return { ...ep, ok: false, rtt: null, ad: null };
-  return { ...ep, ok: true, rtt: median(samples), samples, ad: adFlag };
+  if (!samples.length) return { ...ep, ok: false, rtt: null, samples: [], successCount: 0, ad: null, done: true };
+  return { ...ep, ok: true, rtt: median(samples), samples, successCount: samples.length, ad: adFlag, done: true };
 }
 
-async function runDohBenchmark() {
+function renderDohTable() {
   const tbody = document.getElementById("doh-bench-body");
-  const btn = document.getElementById("doh-start-btn");
-  if (!tbody) return;
-  if (btn) btn.disabled = true;
-  tbody.innerHTML = `<tr><td colspan="6" style="text-align:center">正在预热并并发测试 ${DOH_ENDPOINTS.length} 家公共 DoH 解析器（各 3 次取中位）...</td></tr>`;
+  if (!tbody || !latestDohResults.length) return;
 
-  const results = await Promise.all(DOH_ENDPOINTS.map((ep) => probeSingleDoh(ep)));
-  results.sort((a, b) => {
+  const sorted = [...latestDohResults].sort((a, b) => {
+    if (a.done && !b.done) return -1;
+    if (!a.done && b.done) return 1;
     if (a.ok && !b.ok) return -1;
     if (!a.ok && b.ok) return 1;
     return (a.rtt ?? 99999) - (b.rtt ?? 99999);
   });
 
-  const fastestCn = results.find((r) => r.ok && r.region === "cn")?.key;
-  const fastestGlobal = results.find((r) => r.ok && r.region === "global")?.key;
+  const fastestCn = sorted.find((r) => r.done && r.ok && r.region === "cn")?.key;
+  const fastestGlobal = sorted.find((r) => r.done && r.ok && r.region === "global")?.key;
 
-  tbody.innerHTML = results
+  tbody.innerHTML = sorted
     .map((r) => {
       const tags = [];
       if (r.key === fastestCn) tags.push(`<span class="badge badge-ok">境内最快</span>`);
       if (r.key === fastestGlobal) tags.push(`<span class="badge badge-info">海外最快</span>`);
       const regionLabel = r.region === "cn" ? "中国大陆" : "海外";
       const adLabel = r.ad === true ? "支持" : r.ad === false ? "未返回 AD" : "需直连确认";
-      const rttCell = r.ok
-        ? `<strong class="mono">${r.rtt} ms</strong> <span class="muted-text mono">(${r.samples.join("/")})</span>`
-        : `<span class="badge badge-bad">超时/不可达</span>`;
+      let rttCell = `<span class="muted-text mono">测速中...</span>`;
+      if (r.done) {
+        if (r.ok) {
+          const ratio = r.successCount < 3 ? ` · ${r.successCount}/3` : "";
+          rttCell = `<strong class="mono">${r.rtt} ms</strong> <span class="muted-text mono">(${r.samples.join("/")}${ratio})</span>`;
+        } else {
+          rttCell = `<span class="badge badge-bad">超时/不可达</span>`;
+        }
+      }
       return `
         <tr>
           <td><strong>${escapeHtml(r.name)}</strong> ${tags.join(" ")}</td>
@@ -673,7 +690,10 @@ async function runDohBenchmark() {
           <td>${rttCell}</td>
           <td>${adLabel}</td>
           <td class="mono" style="font-size:0.78rem">${escapeHtml(r.dohUrl)}</td>
-          <td><button type="button" class="copy-mini-btn" data-copy-doh="${escapeHtml(r.dohUrl)}">复制地址</button></td>
+          <td style="white-space:nowrap">
+            <button type="button" class="copy-mini-btn" data-retest-doh="${escapeHtml(r.key)}"${r.done ? "" : " disabled"}>重测</button>
+            <button type="button" class="copy-mini-btn" data-copy-doh="${escapeHtml(r.dohUrl)}">复制</button>
+          </td>
         </tr>
       `;
     })
@@ -682,6 +702,45 @@ async function runDohBenchmark() {
   tbody.querySelectorAll("[data-copy-doh]").forEach((b) => {
     b.addEventListener("click", () => copyFn(b.dataset.copyDoh || ""));
   });
+  tbody.querySelectorAll("[data-retest-doh]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const key = b.dataset.retestDoh;
+      const idx = latestDohResults.findIndex((item) => item.key === key);
+      const ep = DOH_ENDPOINTS.find((item) => item.key === key);
+      if (idx === -1 || !ep) return;
+      latestDohResults[idx] = { ...ep, ok: false, rtt: null, samples: [], successCount: 0, ad: null, done: false };
+      renderDohTable();
+      const updated = await probeSingleDoh(ep);
+      latestDohResults[idx] = updated;
+      renderDohTable();
+      toastFn(`${ep.name} 重测完成`);
+    });
+  });
+}
+
+async function runDohBenchmark() {
+  const tbody = document.getElementById("doh-bench-body");
+  const btn = document.getElementById("doh-start-btn");
+  if (!tbody) return;
+  if (btn) btn.disabled = true;
+
+  latestDohResults = DOH_ENDPOINTS.map((ep) => ({
+    ...ep,
+    ok: false,
+    rtt: null,
+    samples: [],
+    successCount: 0,
+    ad: null,
+    done: false,
+  }));
+  renderDohTable();
+
+  await runDohWithConcurrency(DOH_ENDPOINTS, 4, async (ep, idx) => {
+    const res = await probeSingleDoh(ep);
+    latestDohResults[idx] = res;
+    renderDohTable();
+  });
+
   if (btn) btn.disabled = false;
   toastFn("DoH 测速完成");
 }

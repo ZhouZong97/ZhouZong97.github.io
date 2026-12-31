@@ -1,5 +1,5 @@
-import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231g";
-import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231g";
+import { escapeHtml, fetchJsonWithTimeout, RESTRICTED_COUNTRIES, SAME_ORIGIN_API } from "./config.js?v=20261231h";
+import { collectLocalFingerprint, renderDetailedFingerprint } from "./fingerprint.js?v=20261231h";
 
 const IPAPI_FIELDS =
   "status,message,country,countryCode,regionName,city,isp,org,as,timezone,hosting,proxy,mobile,query";
@@ -502,44 +502,50 @@ async function lookupGeo(ip, cache, allowNetwork = true) {
 }
 
 async function detectIpStack(family, geoCache) {
-  const ipUrls =
+  const primaryUrls =
     family === 4
-      ? ["https://api4.ipify.org?format=json", "https://v4.ident.me/json", "https://4.wsmdn.top"]
-      : ["https://api6.ipify.org?format=json", "https://v6.ident.me/json", "https://6.wsmdn.top"];
-  const timeout = family === 4 ? 5000 : 4200;
+      ? ["https://ipv4.icanhazip.com/", "https://v4.ident.me/json", "https://api4.ipify.org?format=json"]
+      : ["https://ipv6.icanhazip.com/", "https://v6.ident.me/json"];
+  const fallbackUrl = family === 4 ? "https://4.wsmdn.top" : "https://6.wsmdn.top";
+  const timeout = 5000;
 
-  let detectedIp = "";
-  let identFallback = null;
-  let rttMs = null;
+  const tryOne = async (url) => {
+    const t0 = performance.now();
+    let candidate = "";
+    let identFallback = null;
+    if (url.includes("ident.me")) {
+      const j = await fetchJsonWithTimeout(url, timeout);
+      candidate = j?.ip || "";
+      if (candidate) identFallback = j;
+    } else if (url.includes("json")) {
+      const j = await fetchJsonWithTimeout(url, timeout);
+      candidate = j?.ip || "";
+    } else {
+      candidate = (await fetchTextWithTimeout(url, timeout)).split(/\s+/)[0] || "";
+    }
+    const elapsed = Math.max(1, Math.round(performance.now() - t0));
+    const isV6 = candidate.includes(":");
+    if (!candidate || !isValidIpLiteral(candidate) || isUnspecifiedIp(candidate)) {
+      throw new Error("invalid ip");
+    }
+    if ((family === 6 && !isV6) || (family === 4 && isV6)) {
+      throw new Error("stack mismatch");
+    }
+    return { ip: candidate, rttMs: elapsed, identFallback };
+  };
 
-  for (const url of ipUrls) {
+  let picked = null;
+  try {
+    picked = await Promise.any(primaryUrls.map((u) => tryOne(u)));
+  } catch {
     try {
-      const t0 = performance.now();
-      let candidate = "";
-      if (url.includes("ident.me")) {
-        const j = await fetchJsonWithTimeout(url, timeout);
-        candidate = j?.ip || "";
-        if (candidate) identFallback = j;
-      } else if (url.includes("json")) {
-        const j = await fetchJsonWithTimeout(url, timeout);
-        candidate = j?.ip || "";
-      } else {
-        candidate = await fetchTextWithTimeout(url, timeout);
-      }
-      const elapsed = Math.max(1, Math.round(performance.now() - t0));
-
-      const isV6 = candidate.includes(":");
-      if (candidate && ((family === 6 && isV6) || (family === 4 && !isV6))) {
-        detectedIp = candidate;
-        rttMs = elapsed;
-        break;
-      }
+      picked = await tryOne(fallbackUrl);
     } catch {
-      // Try next IP endpoint
+      return null;
     }
   }
 
-  if (!detectedIp) return null;
+  const { ip: detectedIp, rttMs, identFallback } = picked;
 
   const base = {
     ip: detectedIp,
@@ -573,19 +579,30 @@ async function detectIpStack(family, geoCache) {
 }
 
 async function detectChinaDomesticStack(family, geoCache) {
+  const raceDomestic = async (urls, wantV6) => {
+    return Promise.any(
+      urls.map(async (url) => {
+        const t0 = performance.now();
+        const candidate = (await fetchTextWithTimeout(url, 4500)).split(/\s+/)[0] || "";
+        const elapsed = Math.max(1, Math.round(performance.now() - t0));
+        if (!candidate || !isValidIpLiteral(candidate) || isUnspecifiedIp(candidate)) {
+          throw new Error("invalid ip");
+        }
+        if (candidate.includes(":") !== wantV6) throw new Error("stack mismatch");
+        return { ip: candidate, rttMs: elapsed };
+      })
+    );
+  };
+
   if (family === 4) {
     let ip = "";
     let ipipLocation = "";
     let rttMs = null;
 
     try {
-      const t0 = performance.now();
-      const candidate = await fetchTextWithTimeout("https://4.wsmdn.top", 4000);
-      const elapsed = Math.max(1, Math.round(performance.now() - t0));
-      if (candidate && !candidate.includes(":")) {
-        ip = candidate;
-        rttMs = elapsed;
-      }
+      const picked = await raceDomestic(["https://ipv4.ddnspod.com/", "https://4.wsmdn.top/"], false);
+      ip = picked.ip;
+      rttMs = picked.rttMs;
     } catch {
       // Fallback to ipip.net IPv4 endpoint
     }
@@ -593,7 +610,7 @@ async function detectChinaDomesticStack(family, geoCache) {
     if (!ip) {
       try {
         const t0 = performance.now();
-        const res = await fetchJsonWithTimeout("https://myip4.ipip.net/json", 4000);
+        const res = await fetchJsonWithTimeout("https://myip4.ipip.net/json", 4500);
         const elapsed = Math.max(1, Math.round(performance.now() - t0));
         if (res?.ret === "ok" && res.data?.ip && !res.data.ip.includes(":")) {
           ip = res.data.ip;
@@ -625,13 +642,9 @@ async function detectChinaDomesticStack(family, geoCache) {
   let rttMs = null;
 
   try {
-    const t0 = performance.now();
-    const candidate = await fetchTextWithTimeout("https://6.wsmdn.top", 4000);
-    const elapsed = Math.max(1, Math.round(performance.now() - t0));
-    if (candidate && candidate.includes(":")) {
-      ip6 = candidate;
-      rttMs = elapsed;
-    }
+    const picked = await raceDomestic(["https://ipv6.ddnspod.com/", "https://6.wsmdn.top/"], true);
+    ip6 = picked.ip;
+    rttMs = picked.rttMs;
   } catch {
     // Fallback to myip.ipip.net
   }
@@ -639,7 +652,7 @@ async function detectChinaDomesticStack(family, geoCache) {
   if (!ip6) {
     try {
       const t0 = performance.now();
-      const res = await fetchJsonWithTimeout("https://myip.ipip.net/json", 4000);
+      const res = await fetchJsonWithTimeout("https://myip.ipip.net/json", 4500);
       const elapsed = Math.max(1, Math.round(performance.now() - t0));
       if (res?.ret === "ok" && res.data?.ip && res.data.ip.includes(":")) {
         ip6 = res.data.ip;
@@ -1753,22 +1766,29 @@ export async function runDnsLeakCheck(geoCache = new Map()) {
     });
   };
 
-  const surfsharkTask = fetchJsonWithTimeout(
-    `https://${randomHex(32)}.ipv4.surfsharkdns.com/`,
-    6500
-  )
-    .then((data) => {
-      if (!data || typeof data !== "object") return;
-      Object.values(data).forEach((entry) => {
-        if (!entry || typeof entry !== "object") return;
-        const geo = dedupeLocParts([entry.Country, entry.City]).join(" · ");
-        recordResolver(entry.IP, geo, entry.ISP || "", entry.CountryCode || "");
-      });
-    })
-    .catch(() => {});
+  const fetchSurfsharkWithRetry = async () => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const data = await fetchJsonWithTimeout(
+          `https://${randomHex(16)}.ipv4.surfsharkdns.com/`,
+          8500
+        );
+        if (data && typeof data === "object" && Object.keys(data).length > 0) {
+          Object.values(data).forEach((entry) => {
+            if (!entry || typeof entry !== "object") return;
+            const geo = dedupeLocParts([entry.Country, entry.City]).join(" · ");
+            recordResolver(entry.IP, geo, entry.ISP || "", entry.CountryCode || "");
+          });
+          return;
+        }
+      } catch {
+        // retry once on timeout
+      }
+    }
+  };
 
   const ednsTask = (idx) =>
-    fetchJsonWithTimeout(`https://${randomHex(32)}.edns.ip-api.com/json?n=${idx}`, 6000)
+    fetchJsonWithTimeout(`https://${randomHex(16)}.edns.ip-api.com/json?n=${idx}`, 7500)
       .then((data) => {
         if (data?.dns?.ip) {
           recordResolver(data.dns.ip, data.dns.geo || "", "", "");
@@ -1779,7 +1799,7 @@ export async function runDnsLeakCheck(geoCache = new Map()) {
       })
       .catch(() => {});
 
-  await Promise.all([surfsharkTask, ednsTask(1), ednsTask(2)]);
+  await Promise.all([fetchSurfsharkWithRetry(), ednsTask(1), ednsTask(2)]);
   if (currentRun !== dnsLeakRunId) return;
 
   const rawResolvers = Array.from(resolverMap.values());

@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231g";
+import { DEFAULT_CONFIG, escapeHtml, fetchJsonWithTimeout, SAME_ORIGIN_API } from "./config.js?v=20261231h";
 
 // Exact requested order:
 // OpenAI -> Claude -> Gemini -> Grok -> Muse -> GitHub -> Cloudflare -> Qwen -> DeepSeek -> Kimi
@@ -665,12 +665,23 @@ export async function runAiStatusChecks() {
 
   renderConnectivityProbes(probeStates);
 
+  const runPool = async (items, limit, worker) => {
+    let cursor = 0;
+    const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (cursor < items.length) {
+        const idx = cursor++;
+        await worker(items[idx]);
+      }
+    });
+    await Promise.all(runners);
+  };
+
   await Promise.all([
     fetchOfficialStatuses().then((official) => {
       if (currentRunId === probeRunId) {
         renderOfficialStatuses(official);
       }
     }),
-    ...probeStates.map((st) => runTargetAveragedProbe(st, probeStates, currentRunId)),
+    runPool(probeStates, 6, (st) => runTargetAveragedProbe(st, probeStates, currentRunId)),
   ]);
 }

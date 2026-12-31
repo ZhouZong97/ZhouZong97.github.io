@@ -12,7 +12,7 @@
       "paragraphs": [
         "无需安装任何脚本，直接在终端运行 curl test.cqcet.vip 即可返回纯文本中文 IP 与归属地。由于 TCP/IP 单连接只能携带一个源 IP，如需同时查看 IPv4 与 IPv6，可以使用 curl 内置的 -: 参数一次发起两次请求（Windows PowerShell 请将开头的 curl 改为 curl.exe）。"
       ],
-      "code": "# 默认自动返回当前连接的 IP 与中文归属地\ncurl test.cqcet.vip\n\n# 仅检测 IPv4 / 仅检测 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台同时查看 IPv4 + IPv6（无 IPv6 时 2 秒超时仅显示 IPv4）\ncurl -4 -s test.cqcet.vip -: -6 -s -m 2 test.cqcet.vip"
+      "code": "# 默认自动返回当前连接的 IP 与中文归属地\ncurl test.cqcet.vip\n\n# 仅检测 IPv4 / 仅检测 IPv6\ncurl -4 test.cqcet.vip\ncurl -6 test.cqcet.vip\n\n# 跨平台同时查看 IPv4 + IPv6（各自 3 秒超时互不卡死）\ncurl -4 -s -m 3 test.cqcet.vip -: -6 -s -m 3 test.cqcet.vip"
     },
     {
       "heading": "check.sh：并发检测 14 个 AI / 开发平台与 6 个流媒体解锁",

@@ -1,4 +1,4 @@
-import { escapeHtml } from "./config.js?v=20261231g";
+import { escapeHtml } from "./config.js?v=20261231h";
 
 // 4 distinct-IP public STUN servers verified reachable via UDP
 const STUN_SERVERS = [
@@ -489,10 +489,22 @@ function median(nums) {
   return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
 }
 
+async function runWithConcurrency(items, limit, worker) {
+  const arr = Array.from(items);
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(limit, arr.length) }, async () => {
+    while (cursor < arr.length) {
+      const idx = cursor++;
+      await worker(arr[idx], idx);
+    }
+  });
+  await Promise.all(runners);
+}
+
 async function probeHttpsRtt(url) {
   const sendOnce = async () => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3800);
+    const timer = setTimeout(() => controller.abort(), 5500);
     const sep = url.includes("?") ? "&" : "?";
     const t0 = performance.now();
     try {
@@ -508,10 +520,11 @@ async function probeHttpsRtt(url) {
     }
   };
 
+  // Warmup attempt (failure does not abort sampling)
   try {
     await sendOnce();
   } catch {
-    return { ok: false, rtt: null, samples: [] };
+    // proceed to actual samples anyway
   }
 
   const samples = [];
@@ -522,16 +535,17 @@ async function probeHttpsRtt(url) {
       // ignore individual failure
     }
   }
-  if (!samples.length) return { ok: false, rtt: null, samples: [] };
-  return { ok: true, rtt: median(samples), samples };
+  if (!samples.length) return { ok: false, rtt: null, samples: [], successCount: 0 };
+  return { ok: true, rtt: median(samples), samples, successCount: samples.length };
 }
 
-function rttLevelBadge(ms) {
+function rttLevelBadge(ms, successCount = 3) {
   if (ms === null) return `<span class="badge badge-bad">超时</span>`;
-  if (ms <= 60) return `<span class="badge badge-ok">${ms} ms</span>`;
-  if (ms <= 120) return `<span class="badge badge-info">${ms} ms</span>`;
-  if (ms <= 220) return `<span class="badge badge-warn">${ms} ms</span>`;
-  return `<span class="badge badge-bad">${ms} ms</span>`;
+  const suffix = successCount > 0 && successCount < 3 ? ` · ${successCount}/3` : "";
+  if (ms <= 60) return `<span class="badge badge-ok">${ms} ms${suffix}</span>`;
+  if (ms <= 120) return `<span class="badge badge-info">${ms} ms${suffix}</span>`;
+  if (ms <= 220) return `<span class="badge badge-warn">${ms} ms${suffix}</span>`;
+  return `<span class="badge badge-bad">${ms} ms${suffix}</span>`;
 }
 
 function renderGamePingGrid() {
@@ -553,30 +567,35 @@ function renderGamePingGrid() {
       const groups = GAME_GROUPS.filter((g) => g.region === sec.key);
       const cardsHtml = groups
         .map((g) => {
-          const results = latestGameResults.get(g.group);
-          const done = Array.isArray(results);
-          const fastestKey = done ? results.find((r) => r.ok)?.key : null;
-          const rowsHtml = done
-            ? results
-                .map(
-                  (r) => `
+          const itemMap = latestGameResults.get(g.group);
+          const entries = itemMap ? Array.from(itemMap.values()) : [];
+          const doneCount = entries.filter((r) => r.done).length;
+          const allDone = entries.length === g.items.length && doneCount === g.items.length;
+          const sorted = [...entries].sort((a, b) => {
+            if (a.done && !b.done) return -1;
+            if (!a.done && b.done) return 1;
+            if (a.ok && !b.ok) return -1;
+            if (!a.ok && b.ok) return 1;
+            return (a.rtt ?? 99999) - (b.rtt ?? 99999);
+          });
+          const fastestKey = sorted.find((r) => r.done && r.ok)?.key;
+          const rowsHtml = sorted
+            .map((r) => {
+              if (!r.done) {
+                return `<div class="game-ping-row"><span>${escapeHtml(r.name)}</span><span class="muted-text mono">测速中...</span></div>`;
+              }
+              return `
                 <div class="game-ping-row">
                   <span>${escapeHtml(r.name)} ${r.key === fastestKey ? `<span class="badge badge-ok">最快</span>` : ""}</span>
-                  <span class="game-ping-val">${rttLevelBadge(r.rtt)}</span>
-                </div>`
-                )
-                .join("")
-            : g.items
-                .map(
-                  (it) =>
-                    `<div class="game-ping-row"><span>${escapeHtml(it.name)}</span><span class="muted-text mono">测速中...</span></div>`
-                )
-                .join("");
+                  <span class="game-ping-val">${rttLevelBadge(r.rtt, r.successCount)}</span>
+                </div>`;
+            })
+            .join("");
           return `
             <div class="card tool-subcard">
               <div class="card-head">
                 <span class="card-label">${escapeHtml(g.title)}</span>
-                <span class="badge badge-${done ? "ok" : "neutral"}">${done ? "已完成" : "测速中"}</span>
+                <span class="badge badge-${allDone ? "ok" : "neutral"}">${allDone ? "已完成" : `测速中 ${doneCount}/${g.items.length}`}</span>
               </div>
               <div class="game-ping-list">${rowsHtml}</div>
             </div>`;
@@ -594,26 +613,25 @@ function renderGamePingGrid() {
 
 export async function runGameLatencyBenchmark() {
   latestGameResults = new Map();
-  // Seed placeholder state so rendering shows cards immediately
+  const tasks = [];
   for (const g of GAME_GROUPS) {
-    latestGameResults.set(g.group, null);
+    const itemMap = new Map();
+    for (const it of g.items) {
+      itemMap.set(it.key, { ...it, done: false, ok: false, rtt: null, samples: [], successCount: 0 });
+      tasks.push({ group: g.group, item: it });
+    }
+    latestGameResults.set(g.group, itemMap);
   }
   renderGamePingGrid();
 
-  await Promise.all(
-    GAME_GROUPS.map(async (g) => {
-      const results = await Promise.all(
-        g.items.map(async (it) => ({ ...it, ...(await probeHttpsRtt(it.url)) }))
-      );
-      results.sort((a, b) => {
-        if (a.ok && !b.ok) return -1;
-        if (!a.ok && b.ok) return 1;
-        return (a.rtt ?? 99999) - (b.rtt ?? 99999);
-      });
-      latestGameResults.set(g.group, results);
+  await runWithConcurrency(tasks, 5, async ({ group, item }) => {
+    const res = await probeHttpsRtt(item.url);
+    const itemMap = latestGameResults.get(group);
+    if (itemMap) {
+      itemMap.set(item.key, { ...item, ...res, done: true });
       renderGamePingGrid();
-    })
-  );
+    }
+  });
 }
 
 export async function runGamingPageAll() {
